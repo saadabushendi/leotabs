@@ -57,6 +57,8 @@ import {
   pushLibrary,
   pullLibrary,
   pushEncryptedLibrary,
+  pullInbox,
+  ackInbox,
 } from './lib/cloud-sync.js';
 import { isEncryptedLibrary, encryptLibrary, decryptLibrary } from './lib/e2e.js';
 const ops = operations({ browser: chrome, db, beforeStashClose: tabs => sessions.pauseForStash(tabs), afterStashClose: op => sessions.recordStash(op) });
@@ -235,6 +237,73 @@ async function decryptRemoteLibrary(remote, passphrase) {
     favicons: {},
     encrypted: true,
   };
+}
+let inboxSyncRunning = false;
+async function syncMobileInbox() {
+  if (inboxSyncRunning) return;
+  const session = await readCloudSession(chrome.storage.local);
+  if (!session?.token) return;
+  inboxSyncRunning = true;
+  try {
+    const response = await pullInbox(session.token);
+    const items = Array.isArray(response?.items) ? response.items : [];
+    if (!items.length) return;
+    const acked = [];
+    let added = 0;
+    for (const item of items) {
+      const url = safeURL(item.url);
+      if (!url) {
+        acked.push(item.id);
+        continue;
+      }
+      const state = await db.getState();
+      if (state.collections.some((c) => c.links.some((l) => l.url === url))) {
+        acked.push(item.id);
+        continue;
+      }
+      const title = text(item.title || url, 500);
+      const note = text(item.note || '', 10000);
+      try {
+        await serial(() =>
+          db.mutate('استيراد رابط من الهاتف', (s) => {
+            let collection = s.collections.find((c) => c.name === 'وارد الهاتف');
+            if (!collection) {
+              collection = newCollection(
+                'وارد الهاتف',
+                randomCollectionColor(s.collections.at(-1)?.color),
+              );
+              collection.spaceId = s.spaces[0].id;
+              collection.manualName = true;
+              s.collections.push(collection);
+            }
+            collection.links.push({
+              id: uid(),
+              url,
+              title,
+              sourceTitle: title,
+              note,
+              groupId: null,
+              createdAt: stamp(),
+            });
+            collection.updatedAt = stamp();
+          }),
+        );
+        const icon = await favicon(url).catch(() => null);
+        if (icon)
+          await db.write('favicons', { id: url, data: icon, at: stamp() }).catch(() => {});
+        acked.push(item.id);
+        added++;
+      } catch {
+        // Leave this item pending for the next alarm.
+      }
+    }
+    if (acked.length) await ackInbox(session.token, acked);
+    if (added) await changed({ cloudSync: true });
+  } catch {
+    // Network/session errors retry on the next alarm.
+  } finally {
+    inboxSyncRunning = false;
+  }
 }
 function scheduleAutoCloudSync() {
   if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -1847,6 +1916,8 @@ async function dispatch(action, data = {}, sender = {}) {
         lastSyncAt: res.updatedAt || new Date().toISOString(),
       });
     }
+    case 'mobile-inbox-sync':
+      return syncMobileInbox();
     case 'cloud-auto-sync': {
       const session = await readCloudSession(chrome.storage.local);
       if (!session?.token) throw new Error('يرجى تسجيل الدخول أولاً');
@@ -2027,6 +2098,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           'cloud-push',
           'cloud-auto-sync',
           'cloud-sync-check',
+          'mobile-inbox-sync',
         ].includes(message.action)
       ) {
         const shouldCloudSync = [
@@ -2201,9 +2273,12 @@ chrome.tabs.onDetached.addListener((_id, info) => scheduleCheckpoint(info.oldWin
 chrome.tabGroups.onUpdated.addListener(group => scheduleCheckpoint(group.windowId));
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'neo-session-checkpoint') scheduleCheckpoint();
+  if (alarm.name === 'leotabs-inbox') syncMobileInbox().catch(() => {});
 });
 chrome.alarms.create('neo-session-checkpoint', { periodInMinutes: 1 });
+chrome.alarms.create('leotabs-inbox', { periodInMinutes: 1 });
 scheduleCheckpoint();
+syncMobileInbox().catch(() => {});
 
 async function applyNativeRules(windowId, force=false) {
   return nativeOrganiser.run(windowId,{force,rulesOnly:force});

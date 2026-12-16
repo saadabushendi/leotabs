@@ -35,6 +35,18 @@ function ensureSchema() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
       ALTER TABLE leotabs_libraries ADD COLUMN IF NOT EXISTS favicons JSONB NOT NULL DEFAULT '{}'::jsonb;
+      CREATE TABLE IF NOT EXISTS leotabs_inbox (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES leotabs_users(id) ON DELETE CASCADE,
+        url TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        consumed_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS leotabs_inbox_pending
+        ON leotabs_inbox (user_id, created_at)
+        WHERE consumed_at IS NULL;
     `);
   })().catch((err) => {
     schemaReady = null;
@@ -178,6 +190,61 @@ export default {
         return json({
           user: { id: session.user.id, email: session.user.email, name: session.user.display_name },
         });
+      }
+
+      if (request.method === 'POST' && path === '/inbox') {
+        const session = await authenticate(request);
+        if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
+        const body = await readBody(request);
+        const rawUrl = String(body?.url || '').trim();
+        let parsed: URL;
+        try {
+          parsed = new URL(rawUrl);
+        } catch {
+          return json({ error: 'رابط غير صالح' }, 400);
+        }
+        if (!['http:', 'https:'].includes(parsed.protocol))
+          return json({ error: 'رابط غير صالح' }, 400);
+        const title = (String(body?.title || '').trim() || parsed.href).slice(0, 500);
+        const note = String(body?.note || '').trim().slice(0, 10000);
+        const { rows } = await pool.query(
+          `INSERT INTO leotabs_inbox (user_id, url, title, note)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, url, title, note, created_at`,
+          [session.user.id, parsed.href, title, note],
+        );
+        return json({ ok: true, item: rows[0] }, 201);
+      }
+
+      if (request.method === 'GET' && path === '/inbox') {
+        const session = await authenticate(request);
+        if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
+        const { rows } = await pool.query(
+          `SELECT id, url, title, note, created_at
+           FROM leotabs_inbox
+           WHERE user_id = $1 AND consumed_at IS NULL
+           ORDER BY created_at ASC
+           LIMIT 100`,
+          [session.user.id],
+        );
+        return json({ items: rows });
+      }
+
+      if (request.method === 'POST' && path === '/inbox/ack') {
+        const session = await authenticate(request);
+        if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
+        const body = await readBody(request);
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const ids = Array.isArray(body?.ids)
+          ? body.ids.filter((id: unknown) => typeof id === 'string' && uuid.test(id)).slice(0, 200)
+          : [];
+        if (!ids.length) return json({ ok: true, count: 0 });
+        const { rowCount } = await pool.query(
+          `UPDATE leotabs_inbox SET consumed_at = now()
+           WHERE user_id = $1 AND id = ANY($2::uuid[]) AND consumed_at IS NULL`,
+          [session.user.id, ids],
+        );
+        return json({ ok: true, count: rowCount });
       }
 
       if (request.method === 'GET' && path === '/sync') {

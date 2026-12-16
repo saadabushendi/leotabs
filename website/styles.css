@@ -115,6 +115,11 @@ kbd{display:inline-block;font:12px ui-monospace,SFMono-Regular,Consolas,monospac
 .share-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .share-actions .button{min-height:42px}
 .share-page code{font:.87em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--surface);padding:2px 5px;border-radius:3px}
+.inbox-panel{margin:20px 0 0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.inbox-panel h2{margin:0 0 8px;font-size:22px}
+.share-field{display:grid;gap:6px;margin:10px 0}
+.share-field span{font-size:13px;color:var(--muted)}
+.share-field input{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit}
 .prose{max-width:760px;padding:64px 0 88px;margin-inline:auto}
 .prose h1{font-size:clamp(36px,4vw,48px);letter-spacing:-.045em;margin-bottom:26px}
 .prose h2{font-size:27px;margin:48px 0 18px;letter-spacing:-.03em}

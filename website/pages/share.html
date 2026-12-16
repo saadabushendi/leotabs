@@ -1,6 +1,6 @@
 <section class="share-page">
   <h1>Send a link to LeoTabs</h1>
-  <p class="lead">Share a page from your phone, then open it in LeoTabs on the Windows PC where the extension is installed.</p>
+  <p class="lead">Share a page from your phone, then send it to LeoTabs on the Windows PC where the extension is installed.</p>
   <div id="share-app" class="share-card">
     <p id="share-empty" class="small" hidden>
       Nothing was shared. Open this page from your phone's share sheet, or add a link in the address bar: <code>?url=https://example.com</code>.
@@ -15,14 +15,34 @@
       </div>
       <p id="share-status" class="small" role="status"></p>
     </div>
+    <div id="inbox-panel" class="inbox-panel" hidden>
+      <h2>Send directly to LeoTabs</h2>
+      <p class="small">Use the same LeoTabs account as your desktop library.</p>
+      <div id="inbox-login">
+        <label class="share-field"><span>Email</span><input id="inbox-email" type="email" autocomplete="username"></label>
+        <label class="share-field"><span>Password</span><input id="inbox-password" type="password" autocomplete="current-password"></label>
+        <div class="share-actions">
+          <button id="inbox-login-button" class="button" type="button">Sign in</button>
+        </div>
+        <p id="inbox-login-status" class="small" role="status"></p>
+      </div>
+      <div id="inbox-send" hidden>
+        <p id="inbox-send-title" class="small"></p>
+        <div class="share-actions">
+          <button id="inbox-send-button" class="button" type="button">Send to LeoTabs</button>
+          <button id="inbox-logout" class="button secondary" type="button">Sign out</button>
+        </div>
+        <p id="inbox-send-status" class="small" role="status"></p>
+      </div>
+    </div>
   </div>
   <h2>How it works</h2>
   <ol>
     <li>Install LeoTabs in Chrome or Edge on Windows.</li>
     <li>In LeoTabs, open Settings → Windows integration and install the helper once.</li>
     <li>On your phone, add this page to your home screen so it appears in the share sheet.</li>
-    <li>Share a link here, then copy the LeoTabs link and open it on your PC.</li>
+    <li>Share a link here. If you sign in once, the link is sent directly to your library.</li>
   </ol>
-  <p class="small">This page does not upload shared links. It only builds a local <code>leotabs://</code> link in your browser.</p>
+  <p class="small">Without signing in, the page only builds a local <code>leotabs://</code> link. Signing in sends the link to your LeoTabs account so the Windows extension can pick it up.</p>
   {{SHARE_SCRIPT}}
 </section>

@@ -18,7 +18,7 @@
   "lib/recipes.js": "c66bd870dc341c2a8e33014d34cce2682fd0b19f9ee6c82289f94a0adfebfc1f",
   "lib/settings.js": "594d25f7eaf38f97c6e8851296affcdf51f85ab0f5fd7b0256b292c186aee7fc",
   "lib/portable.js": "b2978300a3fe617dff1d16fe4733dcb4aa50b3eb55f04f6b89caff781ccea73e",
-  "lib/cloud-sync.js": "5fd97d7efb0060121b76296c861a1e11bb145dcc49afbabcce09447c6d4b5bc1",
+  "lib/cloud-sync.js": "a2937a29d5cf3f562ffb8168a6277ad13da832c0f75e1345bc1545025dc925d0",
   "ui/link-picker.js": "595e189addc8e39bb0989dcae99e53a40a5def1798dc32605d965150b5c1d8b3",
   "ui/action-dialogs.js": "c52a469a21932e78c083dc30275297f7b8d7bec54cedf5f5502199e72c6e55b0",
   "ui/session-list.js": "357b9a1150e52c9141d2c072baec8c0ab602b937444805fd101d8355ed926b82",

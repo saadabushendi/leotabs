@@ -1,4 +1,7 @@
 (() => {
+  const API = 'https://br-damp-queen-bhp4zqpg-api.compute.c-10.eu-central-1.aws.neon.tech';
+  const TOKEN_KEY = 'leotabsCloudToken';
+  const EMAIL_KEY = 'leotabsCloudEmail';
   const app = document.querySelector('#share-app');
   if (!app) return;
   const params = new URLSearchParams(location.search);
@@ -14,10 +17,117 @@
   const copy = document.querySelector('#share-copy');
   const system = document.querySelector('#share-system');
   const status = document.querySelector('#share-status');
+  const inboxPanel = document.querySelector('#inbox-panel');
+  const inboxLogin = document.querySelector('#inbox-login');
+  const inboxSend = document.querySelector('#inbox-send');
+  const emailInput = document.querySelector('#inbox-email');
+  const passwordInput = document.querySelector('#inbox-password');
+  const loginButton = document.querySelector('#inbox-login-button');
+  const loginStatus = document.querySelector('#inbox-login-status');
+  const sendButton = document.querySelector('#inbox-send-button');
+  const sendTitle = document.querySelector('#inbox-send-title');
+  const sendStatus = document.querySelector('#inbox-send-status');
+  const logoutButton = document.querySelector('#inbox-logout');
+
+  const token = () => localStorage.getItem(TOKEN_KEY) || '';
+  const showLogin = () => {
+    inboxLogin.hidden = false;
+    inboxSend.hidden = true;
+  };
+  const showSend = () => {
+    inboxLogin.hidden = true;
+    inboxSend.hidden = false;
+    sendButton.hidden = false;
+    sendStatus.textContent = '';
+    sendTitle.textContent = title || url;
+  };
+  const clearSession = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(EMAIL_KEY);
+  };
+
+  async function sendToInbox() {
+    const auth = token();
+    if (!auth || !url) return;
+    sendStatus.textContent = 'Sending…';
+    sendButton.disabled = true;
+    try {
+      const response = await fetch(API + '/inbox', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + auth,
+        },
+        body: JSON.stringify({ url, title }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) {
+          clearSession();
+          showLogin();
+          throw new Error('Session expired. Sign in again.');
+        }
+        throw new Error(data.error || 'Send failed');
+      }
+      sendStatus.textContent =
+        'Sent. Open LeoTabs on Windows; it will appear under the mobile inbox within a minute.';
+      sendButton.hidden = true;
+    } catch (error) {
+      sendStatus.textContent = error.message || 'Send failed';
+    } finally {
+      sendButton.disabled = false;
+    }
+  }
+
+  async function login() {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    if (!email || !password) {
+      loginStatus.textContent = 'Enter email and password.';
+      return;
+    }
+    loginButton.disabled = true;
+    loginStatus.textContent = 'Signing in…';
+    try {
+      const response = await fetch(API + '/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.token)
+        throw new Error(data.error || 'Sign in failed');
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(EMAIL_KEY, email);
+      passwordInput.value = '';
+      loginStatus.textContent = '';
+      showSend();
+      await sendToInbox();
+    } catch (error) {
+      loginStatus.textContent = error.message || 'Sign in failed';
+    } finally {
+      loginButton.disabled = false;
+    }
+  }
+
+  loginButton.addEventListener('click', login);
+  passwordInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      login();
+    }
+  });
+  sendButton.addEventListener('click', sendToInbox);
+  logoutButton.addEventListener('click', () => {
+    clearSession();
+    showLogin();
+    loginStatus.textContent = 'Signed out.';
+  });
 
   if (!url) {
     empty.hidden = false;
     result.hidden = true;
+    inboxPanel.hidden = true;
   } else {
     const deep =
       'leotabs://save?url=' +
@@ -26,6 +136,7 @@
       encodeURIComponent(title);
     empty.hidden = true;
     result.hidden = false;
+    inboxPanel.hidden = false;
     label.textContent = title || url;
     urlText.textContent = deep;
     open.href = deep;
@@ -53,6 +164,12 @@
           .share({ title: title || 'LeoTabs', text: deep })
           .catch(() => {});
       });
+    }
+    if (token()) {
+      showSend();
+      sendToInbox();
+    } else {
+      showLogin();
     }
   }
 

@@ -11,7 +11,7 @@ if(process.argv.includes('--preview'))config.origin=null;
 if(!config.storeUrl)throw Error('Configure the published Chrome Web Store URL in website/config.json.');
 if(!/^[\w-]{11}$/.test(config.videoId||''))throw Error('Configure a valid YouTube video ID.');
 const videoUrl='https://www.youtube.com/watch?v='+config.videoId;
-const baseCsp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+const baseCsp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://br-damp-queen-bhp4zqpg-api.compute.c-10.eu-central-1.aws.neon.tech; base-uri 'none'; form-action 'none'";
 const videoCsp=baseCsp+"; frame-src https://www.youtube-nocookie.com";
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 for(const key of ['origin','storeUrl','hostingPrivacyUrl']) if(config[key] && new URL(config[key]).protocol!=='https:') throw Error(key+' must use HTTPS.');

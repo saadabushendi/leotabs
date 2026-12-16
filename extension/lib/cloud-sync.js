@@ -81,3 +81,11 @@ export async function pushEncryptedLibrary(token, envelope, fetcher = fetch) {
 export async function pullLibrary(token, fetcher = fetch) {
   return cloudFetch('/sync', { method: 'GET', token }, fetcher);
 }
+
+export async function pullInbox(token, fetcher = fetch) {
+  return cloudFetch('/inbox', { method: 'GET', token }, fetcher);
+}
+
+export async function ackInbox(token, ids, fetcher = fetch) {
+  return cloudFetch('/inbox/ack', { method: 'POST', token, body: { ids } }, fetcher);
+}
