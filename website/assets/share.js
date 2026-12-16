@@ -37,6 +37,7 @@
   const collectionLabel = document.querySelector('#inbox-collection-label');
   const collectionMenu = document.querySelector('#inbox-collection-menu');
   const newCollectionInput = document.querySelector('#inbox-new-collection');
+  const linkTitleInput = document.querySelector('#inbox-link-title');
   const pickerDialog = document.querySelector('#inbox-picker');
   const pickerTitle = document.querySelector('#inbox-picker-title');
   const pickerList = document.querySelector('#inbox-picker-list');
@@ -70,6 +71,8 @@
     sendButton.hidden = false;
     sendStatus.textContent = '';
     accountLabel.textContent = email() ? '(' + email() + ')' : '';
+    if (!linkTitleInput.value.trim()) linkTitleInput.value = title || url;
+    sendTitle.textContent = url;
   };
 
   const openPicker = (heading, items, selectedId, onPick) => {
@@ -227,7 +230,7 @@
         },
         body: JSON.stringify({
           url,
-          title,
+          title: linkTitleInput.value.trim() || title || url,
           spaceId: selectedSpace,
           collectionId: selectedCollection,
           collectionName: newCollectionInput.value.trim(),
