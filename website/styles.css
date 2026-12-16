@@ -131,6 +131,14 @@ kbd{display:inline-block;font:12px ui-monospace,SFMono-Regular,Consolas,monospac
 .share-select-option{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer}
 .share-select-option:hover,.share-select-option.selected{background:color-mix(in srgb,var(--ink) 9%,var(--paper))}
 .share-select-empty{margin:8px;color:var(--muted);font-size:13px;line-height:1.7}
+.share-picker{width:min(520px,92vw);max-height:80dvh;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--paper);color:inherit;box-shadow:0 24px 60px rgb(0 0 0 / .3)}
+.share-picker::backdrop{background:rgb(0 0 0 / .45)}
+.share-picker-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.share-picker-head h2{margin:0;font-size:20px}
+.share-picker-list{display:grid;gap:4px;max-height:60dvh;overflow:auto;padding:10px}
+.share-picker-option{display:block;width:100%;padding:12px 14px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer}
+.share-picker-option:hover,.share-picker-option.selected{background:color-mix(in srgb,var(--ink) 10%,var(--paper))}
+.share-picker-empty{margin:10px;color:var(--muted);font-size:14px;line-height:1.7}
 .prose{max-width:760px;padding:64px 0 88px;margin-inline:auto}
 .prose h1{font-size:clamp(36px,4vw,48px);letter-spacing:-.045em;margin-bottom:26px}
 .prose h2{font-size:27px;margin:48px 0 18px;letter-spacing:-.03em}

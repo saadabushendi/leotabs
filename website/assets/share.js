@@ -37,6 +37,10 @@
   const collectionLabel = document.querySelector('#inbox-collection-label');
   const collectionMenu = document.querySelector('#inbox-collection-menu');
   const newCollectionInput = document.querySelector('#inbox-new-collection');
+  const pickerDialog = document.querySelector('#inbox-picker');
+  const pickerTitle = document.querySelector('#inbox-picker-title');
+  const pickerList = document.querySelector('#inbox-picker-list');
+  const pickerClose = document.querySelector('#inbox-picker-close');
 
   let spaces = [];
   let collections = [];
@@ -66,6 +70,34 @@
     sendButton.hidden = false;
     sendStatus.textContent = '';
     accountLabel.textContent = email() ? '(' + email() + ')' : '';
+  };
+
+  const openPicker = (heading, items, selectedId, onPick) => {
+    pickerTitle.textContent = heading;
+    pickerList.replaceChildren();
+    if (!items.length) {
+      const note = document.createElement('p');
+      note.className = 'share-picker-empty';
+      note.textContent =
+        'لا توجد خيارات متاحة. اضغط «تحديث القوائم» أو اكتب اسم مجموعة جديدة.';
+      pickerList.append(note);
+    } else {
+      for (const item of items) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className =
+          'share-picker-option' + (item.id === selectedId ? ' selected' : '');
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(item.id === selectedId));
+        option.textContent = item.name || item.id;
+        option.addEventListener('click', () => {
+          onPick(item);
+          pickerDialog.close();
+        });
+        pickerList.append(option);
+      }
+    }
+    pickerDialog.showModal();
   };
 
   const renderSpaceMenu = () => {
@@ -250,19 +282,25 @@
     }
   }
 
-  spaceButton.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const open = spaceMenu.hidden;
-    closeMenus();
-    spaceMenu.hidden = !open;
-    spaceButton.setAttribute('aria-expanded', String(open));
+  spaceButton.addEventListener('click', () => {
+    openPicker('اختر المساحة', spaces, selectedSpace, (space) => {
+      selectedSpace = space.id;
+      selectedCollection = '';
+      spaceLabel.textContent = space.name || space.id;
+      syncCollections();
+    });
   });
-  collectionButton.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const open = collectionMenu.hidden;
-    closeMenus();
-    collectionMenu.hidden = !open;
-    collectionButton.setAttribute('aria-expanded', String(open));
+  collectionButton.addEventListener('click', () => {
+    const list = collections.filter((c) => !selectedSpace || c.spaceId === selectedSpace);
+    openPicker('اختر المجموعة', list, selectedCollection, (collection) => {
+      selectedCollection = collection.id;
+      newCollectionInput.value = '';
+      collectionLabel.textContent = collection.name || collection.id;
+    });
+  });
+  pickerClose.addEventListener('click', () => pickerDialog.close());
+  pickerDialog.addEventListener('click', (event) => {
+    if (event.target === pickerDialog) pickerDialog.close();
   });
   document.addEventListener('click', closeMenus);
   document.addEventListener('keydown', (event) => {
