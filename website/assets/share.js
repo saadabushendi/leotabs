@@ -28,31 +28,163 @@
   const sendTitle = document.querySelector('#inbox-send-title');
   const sendStatus = document.querySelector('#inbox-send-status');
   const logoutButton = document.querySelector('#inbox-logout');
-  const spaceSelect = document.querySelector('#inbox-space');
-  const collectionSelect = document.querySelector('#inbox-collection');
+  const refreshButton = document.querySelector('#inbox-refresh');
+  const accountLabel = document.querySelector('#inbox-account');
+  const spaceButton = document.querySelector('#inbox-space-button');
+  const spaceLabel = document.querySelector('#inbox-space-label');
+  const spaceMenu = document.querySelector('#inbox-space-menu');
+  const collectionButton = document.querySelector('#inbox-collection-button');
+  const collectionLabel = document.querySelector('#inbox-collection-label');
+  const collectionMenu = document.querySelector('#inbox-collection-menu');
   const newCollectionInput = document.querySelector('#inbox-new-collection');
 
+  let spaces = [];
+  let collections = [];
+  let selectedSpace = '';
+  let selectedCollection = '';
+
   const token = () => localStorage.getItem(TOKEN_KEY) || '';
+  const email = () => localStorage.getItem(EMAIL_KEY) || '';
+  const clearSession = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(EMAIL_KEY);
+  };
+  const closeMenus = () => {
+    spaceMenu.hidden = true;
+    collectionMenu.hidden = true;
+    spaceButton.setAttribute('aria-expanded', 'false');
+    collectionButton.setAttribute('aria-expanded', 'false');
+  };
   const showLogin = () => {
     inboxLogin.hidden = false;
     inboxSend.hidden = true;
+    accountLabel.textContent = '';
   };
   const showSend = () => {
     inboxLogin.hidden = true;
     inboxSend.hidden = false;
     sendButton.hidden = false;
     sendStatus.textContent = '';
-    sendTitle.textContent = title || url;
+    accountLabel.textContent = email() ? '(' + email() + ')' : '';
   };
-  const clearSession = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(EMAIL_KEY);
+
+  const renderSpaceMenu = () => {
+    spaceMenu.replaceChildren();
+    if (!spaces.length) {
+      const note = document.createElement('p');
+      note.className = 'share-select-empty';
+      note.textContent = 'لا توجد مساحات لهذا الحساب. تأكد أنك تستخدم نفس حساب المكتبة.';
+      spaceMenu.append(note);
+      return;
+    }
+    for (const space of spaces) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'share-select-option' + (space.id === selectedSpace ? ' selected' : '');
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(space.id === selectedSpace));
+      option.textContent = space.name || space.id;
+      option.addEventListener('click', () => {
+        selectedSpace = space.id;
+        selectedCollection = '';
+        spaceLabel.textContent = space.name || space.id;
+        renderSpaceMenu();
+        syncCollections();
+        closeMenus();
+      });
+      spaceMenu.append(option);
+    }
   };
+
+  const renderCollectionMenu = () => {
+    collectionMenu.replaceChildren();
+    const list = collections.filter((c) => !selectedSpace || c.spaceId === selectedSpace);
+    if (!list.length) {
+      const note = document.createElement('p');
+      note.className = 'share-select-empty';
+      note.textContent = 'لا توجد مجموعات في هذه المساحة. اكتب اسماً في «أو مجموعة جديدة».';
+      collectionMenu.append(note);
+      return;
+    }
+    for (const collection of list) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className =
+        'share-select-option' + (collection.id === selectedCollection ? ' selected' : '');
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(collection.id === selectedCollection));
+      option.textContent = collection.name || collection.id;
+      option.addEventListener('click', () => {
+        selectedCollection = collection.id;
+        newCollectionInput.value = '';
+        collectionLabel.textContent = collection.name || collection.id;
+        renderCollectionMenu();
+        closeMenus();
+      });
+      collectionMenu.append(option);
+    }
+  };
+
+  const syncCollections = () => {
+    if (newCollectionInput.value.trim()) {
+      selectedCollection = '';
+      collectionLabel.textContent = 'مجموعة جديدة';
+      renderCollectionMenu();
+      return;
+    }
+    const list = collections.filter((c) => !selectedSpace || c.spaceId === selectedSpace);
+    if (!list.some((c) => c.id === selectedCollection)) {
+      const preferred = list.find((c) => c.name === 'وارد الهاتف') || list[0];
+      selectedCollection = preferred ? preferred.id : '';
+    }
+    collectionLabel.textContent = selectedCollection
+      ? (list.find((c) => c.id === selectedCollection)?.name || 'اختر المجموعة')
+      : 'اختر المجموعة';
+    renderCollectionMenu();
+  };
+
+  async function loadTargets() {
+    const auth = token();
+    if (!auth) {
+      showLogin();
+      return;
+    }
+    sendStatus.textContent = 'جارٍ تحميل المساحات…';
+    try {
+      const response = await fetch(API + '/targets', {
+        headers: { Authorization: 'Bearer ' + auth },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) {
+          clearSession();
+          showLogin();
+          throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');
+        }
+        throw new Error(data.error || 'تعذّر تحميل المساحات.');
+      }
+      spaces = Array.isArray(data.spaces) ? data.spaces : [];
+      collections = Array.isArray(data.collections) ? data.collections : [];
+      selectedSpace = spaces[0]?.id || '';
+      selectedCollection = '';
+      spaceLabel.textContent = spaces[0]?.name || 'اختر المساحة';
+      syncCollections();
+      renderSpaceMenu();
+      sendStatus.textContent = data.encrypted
+        ? 'المكتبة مشفرة؛ لا يمكن عرض القوائم من الخادم. استخدم رابط leotabs:// أو اختر مجموعة من داخل الإضافة.'
+        : '';
+      if (!spaces.length)
+        sendStatus.textContent =
+          'لا توجد مساحات لهذا الحساب. تأكد أنك تستخدم نفس حساب LeoTabs الموجود على جهاز Windows.';
+    } catch (error) {
+      sendStatus.textContent = error.message || 'تعذّر تحميل المساحات.';
+    }
+  }
 
   async function sendToInbox() {
     const auth = token();
     if (!auth || !url) return;
-    sendStatus.textContent = 'Sending…';
+    sendStatus.textContent = 'جارٍ الإرسال…';
     sendButton.disabled = true;
     try {
       const response = await fetch(API + '/inbox', {
@@ -64,8 +196,8 @@
         body: JSON.stringify({
           url,
           title,
-          spaceId: spaceSelect.value || '',
-          collectionId: collectionSelect.value || '',
+          spaceId: selectedSpace,
+          collectionId: selectedCollection,
           collectionName: newCollectionInput.value.trim(),
         }),
       });
@@ -74,99 +206,68 @@
         if (response.status === 401) {
           clearSession();
           showLogin();
-          throw new Error('Session expired. Sign in again.');
+          throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');
         }
-        throw new Error(data.error || 'Send failed');
+        throw new Error(data.error || 'تعذّر إرسال الرابط.');
       }
-      sendStatus.textContent =
-        'Sent. Open LeoTabs on Windows; it will appear under the mobile inbox within a minute.';
+      sendStatus.textContent = 'تم الإرسال. افتح LeoTabs على Windows؛ سيظهر خلال دقيقة.';
       sendButton.hidden = true;
     } catch (error) {
-      sendStatus.textContent = error.message || 'Send failed';
+      sendStatus.textContent = error.message || 'تعذّر إرسال الرابط.';
     } finally {
       sendButton.disabled = false;
     }
   }
 
-  async function loadTargets() {
-    const auth = token();
-    if (!auth) return;
-    spaceSelect.replaceChildren();
-    collectionSelect.replaceChildren();
-    try {
-      const response = await fetch(API + '/targets', {
-        headers: { Authorization: 'Bearer ' + auth },
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (response.status === 401) {
-          clearSession();
-          showLogin();
-          throw new Error('Session expired. Sign in again.');
-        }
-        throw new Error(data.error || 'Could not load spaces');
-      }
-      if (data.encrypted) {
-        sendStatus.textContent =
-          'This library is encrypted. Use the copy link fallback or choose a collection from the extension.';
-      }
-      const spaces = Array.isArray(data.spaces) ? data.spaces : [];
-      const collections = Array.isArray(data.collections) ? data.collections : [];
-      for (const space of spaces)
-        spaceSelect.append(new Option(space.name || space.id, space.id));
-      const syncCollections = () => {
-        const spaceId = spaceSelect.value;
-        collectionSelect.replaceChildren();
-        for (const collection of collections.filter(
-          (c) => !spaceId || c.spaceId === spaceId,
-        ))
-          collectionSelect.append(
-            new Option(collection.name || collection.id, collection.id),
-          );
-        const preferred = collections.find(
-          (c) => c.name === 'وارد الهاتف' && (!spaceId || c.spaceId === spaceId),
-        );
-        if (preferred) collectionSelect.value = preferred.id;
-        if (!collectionSelect.options.length) newCollectionInput.value = 'وارد الهاتف';
-      };
-      spaceSelect.onchange = syncCollections;
-      syncCollections();
-    } catch (error) {
-      sendStatus.textContent = error.message || 'Could not load spaces';
-    }
-  }
-
   async function login() {
-    const email = emailInput.value.trim();
+    const mail = emailInput.value.trim();
     const password = passwordInput.value;
-    if (!email || !password) {
-      loginStatus.textContent = 'Enter email and password.';
+    if (!mail || !password) {
+      loginStatus.textContent = 'أدخل البريد الإلكتروني وكلمة المرور.';
       return;
     }
     loginButton.disabled = true;
-    loginStatus.textContent = 'Signing in…';
+    loginStatus.textContent = 'جارٍ تسجيل الدخول…';
     try {
       const response = await fetch(API + '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: mail, password }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.token)
-        throw new Error(data.error || 'Sign in failed');
+        throw new Error(data.error || 'تعذّر تسجيل الدخول.');
       localStorage.setItem(TOKEN_KEY, data.token);
-      localStorage.setItem(EMAIL_KEY, email);
+      localStorage.setItem(EMAIL_KEY, mail);
       passwordInput.value = '';
       loginStatus.textContent = '';
       showSend();
       await loadTargets();
     } catch (error) {
-      loginStatus.textContent = error.message || 'Sign in failed';
+      loginStatus.textContent = error.message || 'تعذّر تسجيل الدخول.';
     } finally {
       loginButton.disabled = false;
     }
   }
 
+  spaceButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = spaceMenu.hidden;
+    closeMenus();
+    spaceMenu.hidden = !open;
+    spaceButton.setAttribute('aria-expanded', String(open));
+  });
+  collectionButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = collectionMenu.hidden;
+    closeMenus();
+    collectionMenu.hidden = !open;
+    collectionButton.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeMenus();
+  });
   loginButton.addEventListener('click', login);
   passwordInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
@@ -175,10 +276,20 @@
     }
   });
   sendButton.addEventListener('click', sendToInbox);
+  refreshButton.addEventListener('click', loadTargets);
   logoutButton.addEventListener('click', () => {
     clearSession();
     showLogin();
-    loginStatus.textContent = 'Signed out.';
+    loginStatus.textContent = 'تم تسجيل الخروج.';
+  });
+  newCollectionInput.addEventListener('input', () => {
+    if (newCollectionInput.value.trim()) {
+      selectedCollection = '';
+      collectionLabel.textContent = 'مجموعة جديدة';
+      renderCollectionMenu();
+    } else {
+      syncCollections();
+    }
   });
 
   if (!url) {
@@ -203,7 +314,7 @@
     copy.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(deep);
-        say('Copied. Open it on the Windows PC where LeoTabs is installed.');
+        say('تم النسخ. افتحه على جهاز Windows حيث LeoTabs مثبت.');
       } catch {
         const area = document.createElement('textarea');
         area.value = deep;
@@ -211,7 +322,7 @@
         area.select();
         document.execCommand('copy');
         area.remove();
-        say('Copied.');
+        say('تم النسخ.');
       }
     });
     if (navigator.share) {

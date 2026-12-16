@@ -1,51 +1,68 @@
-<section class="share-page">
-  <h1>Send a link to LeoTabs</h1>
-  <p class="lead">Share a page from your phone, then send it to LeoTabs on the Windows PC where the extension is installed.</p>
+<section class="share-page" dir="rtl" lang="ar">
+  <h1>أرسل رابطاً إلى LeoTabs</h1>
+  <p class="lead">شارك صفحة من هاتفك ثم أرسلها إلى LeoTabs على جهاز Windows حيث الإضافة مثبتة.</p>
   <div id="share-app" class="share-card">
     <p id="share-empty" class="small" hidden>
-      Nothing was shared. Open this page from your phone's share sheet, or add a link in the address bar: <code>?url=https://example.com</code>.
+      لم تتم مشاركة أي رابط. افتح هذه الصفحة من قائمة المشاركة في هاتفك، أو أضف رابطاً في شريط العنوان: <code dir="ltr">?url=https://example.com</code>.
     </p>
     <div id="share-result" hidden>
-      <p id="share-label" class="small">Link ready</p>
-      <p id="share-url" class="share-url"></p>
+      <p id="share-label" class="small">الرابط جاهز</p>
+      <p id="share-url" class="share-url" dir="ltr"></p>
       <div class="share-actions">
-        <a id="share-open" class="button" href="#">Open in LeoTabs</a>
-        <button id="share-copy" class="button secondary" type="button">Copy link</button>
-        <button id="share-system" class="button secondary" type="button" hidden>Share…</button>
+        <a id="share-open" class="button" href="#">فتح في LeoTabs</a>
+        <button id="share-copy" class="button secondary" type="button">نسخ الرابط</button>
+        <button id="share-system" class="button secondary" type="button" hidden>مشاركة…</button>
       </div>
       <p id="share-status" class="small" role="status"></p>
     </div>
     <div id="inbox-panel" class="inbox-panel" hidden>
-      <h2>Send directly to LeoTabs</h2>
-      <p class="small">Use the same LeoTabs account as your desktop library.</p>
+      <h2>أرسل مباشرة إلى LeoTabs</h2>
+      <p class="small">استخدم نفس حساب LeoTabs الموجود على جهازك. <span id="inbox-account" class="inbox-account"></span></p>
       <div id="inbox-login">
-        <label class="share-field"><span>Email</span><input id="inbox-email" type="email" autocomplete="username"></label>
-        <label class="share-field"><span>Password</span><input id="inbox-password" type="password" autocomplete="current-password"></label>
+        <label class="share-field"><span>البريد الإلكتروني</span><input id="inbox-email" type="email" autocomplete="username" dir="ltr"></label>
+        <label class="share-field"><span>كلمة المرور</span><input id="inbox-password" type="password" autocomplete="current-password" dir="ltr"></label>
         <div class="share-actions">
-          <button id="inbox-login-button" class="button" type="button">Sign in</button>
+          <button id="inbox-login-button" class="button" type="button">تسجيل الدخول</button>
         </div>
         <p id="inbox-login-status" class="small" role="status"></p>
       </div>
       <div id="inbox-send" hidden>
         <p id="inbox-send-title" class="small"></p>
-        <label class="share-field"><span>Space</span><select id="inbox-space"></select></label>
-        <label class="share-field"><span>Collection</span><select id="inbox-collection"></select></label>
-        <label class="share-field"><span>Or new collection</span><input id="inbox-new-collection" placeholder="New collection name"></label>
+        <div class="share-field">
+          <span>المساحة</span>
+          <div class="share-select">
+            <button id="inbox-space-button" class="share-select-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="inbox-space-label">اختر المساحة</span><span class="share-select-arrow" aria-hidden="true">⌄</span>
+            </button>
+            <div id="inbox-space-menu" class="share-select-menu" role="listbox" hidden></div>
+          </div>
+        </div>
+        <div class="share-field">
+          <span>المجموعة</span>
+          <div class="share-select">
+            <button id="inbox-collection-button" class="share-select-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="inbox-collection-label">اختر المجموعة</span><span class="share-select-arrow" aria-hidden="true">⌄</span>
+            </button>
+            <div id="inbox-collection-menu" class="share-select-menu" role="listbox" hidden></div>
+          </div>
+        </div>
+        <label class="share-field"><span>أو مجموعة جديدة</span><input id="inbox-new-collection" placeholder="اسم المجموعة الجديدة"></label>
         <div class="share-actions">
-          <button id="inbox-send-button" class="button" type="button">Send to LeoTabs</button>
-          <button id="inbox-logout" class="button secondary" type="button">Sign out</button>
+          <button id="inbox-send-button" class="button" type="button">إرسال إلى LeoTabs</button>
+          <button id="inbox-refresh" class="button secondary" type="button">تحديث القوائم</button>
+          <button id="inbox-logout" class="button secondary" type="button">تسجيل الخروج</button>
         </div>
         <p id="inbox-send-status" class="small" role="status"></p>
       </div>
     </div>
   </div>
-  <h2>How it works</h2>
+  <h2>كيف تعمل</h2>
   <ol>
-    <li>Install LeoTabs in Chrome or Edge on Windows.</li>
-    <li>In LeoTabs, open Settings → Windows integration and install the helper once.</li>
-    <li>On your phone, add this page to your home screen so it appears in the share sheet.</li>
-    <li>Share a link here. If you sign in once, the link is sent directly to your library.</li>
+    <li>ثبّت LeoTabs في Chrome أو Edge على Windows.</li>
+    <li>من إعدادات LeoTabs افتح «تكامل Windows» وثبّت المساعد مرة واحدة.</li>
+    <li>على هاتفك أضف هذه الصفحة إلى الشاشة الرئيسية لتظهر في قائمة المشاركة.</li>
+    <li>شارك رابطاً هنا. بعد تسجيل الدخول مرة واحدة، اختر المساحة والمجموعة ثم أرسل.</li>
   </ol>
-  <p class="small">Without signing in, the page only builds a local <code>leotabs://</code> link. Signing in sends the link to your LeoTabs account so the Windows extension can pick it up.</p>
+  <p class="small">بدون تسجيل الدخول تبني الصفحة رابط <code dir="ltr">leotabs://</code> محلياً فقط. تسجيل الدخول يرسل الرابط إلى حسابك ليجلبه LeoTabs على Windows.</p>
   {{SHARE_SCRIPT}}
 </section>

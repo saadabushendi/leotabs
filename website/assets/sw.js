@@ -1,4 +1,4 @@
-const CACHE = 'leotabs-share-v1';
+const CACHE = 'leotabs-share-v2';
 const ASSETS = [
   './share/',
   './assets/styles.css',

@@ -24,8 +24,8 @@
     "description": "Learn what happens to your local collections after uninstalling LeoTabs, find backup information, and optionally share feedback with the developer."
   },
   "share": {
-    "title": "Send a Link to LeoTabs — Mobile Share Target",
-    "description": "Share a link from your phone and open it in LeoTabs on Windows. Install the mobile share target, copy a LeoTabs link, and keep your browsing projects together."
+    "title": "أرسل رابطاً إلى LeoTabs — مشاركة من الهاتف",
+    "description": "شارك رابطاً من هاتفك وأرسله إلى LeoTabs على Windows. اختر المساحة والمجموعة، وسيظهر الرابط في مكتبتك."
   },
   "docs": {
     "title": "LeoTabs Guides — Save, Organize & Restore Browser Tabs",

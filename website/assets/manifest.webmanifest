@@ -1,8 +1,10 @@
 {
   "id": "/leotabs/share/",
-  "name": "LeoTabs Share",
+  "name": "LeoTabs — مشاركة",
   "short_name": "LeoTabs",
-  "description": "Send a link from your phone to LeoTabs on Windows.",
+  "description": "أرسل رابطاً من هاتفك إلى LeoTabs على Windows.",
+  "lang": "ar",
+  "dir": "rtl",
   "start_url": "/leotabs/share/",
   "scope": "/leotabs/",
   "display": "standalone",
