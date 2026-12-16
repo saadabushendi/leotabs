@@ -36,7 +36,7 @@ No AI connection is necessary for ordinary tab management. See the detailed [AI]
 
 Edit/delete items in the library. Recovery copies may remain after item deletion. Download a backup before uninstalling; uninstalling removes local extension data, including recovery. It does not remove exported files, clipboard copies, browser bookmarks or data already sent to a provider.
 
-There is no developer-operated copy of your library to recover from. Email [support@ringlochid.me](mailto:support@ringlochid.me) for privacy questions, and read the [full policy](../extension/privacy.html) for retention and sharing details.
+There is no developer-operated copy of your library to recover from. Email [saad.abushendi@gmail.com](mailto:saad.abushendi@gmail.com) for privacy questions, and read the [full policy](../extension/privacy.html) for retention and sharing details.
 
 ## Cost
 

@@ -46,7 +46,7 @@ for(const file of pages){
   if(file==='index.html' && (!html.includes('data-video-id="'+config.videoId+'"') || !html.includes("frame-src https://www.youtube-nocookie.com")))throw Error('Missing video trigger or player CSP.');
   if(!html.includes('aria-label="Colour theme"'))throw Error('Missing accessible theme control in '+file);
   if((html.match(/<h1\b/g)||[]).length!==1)throw Error('Expected one h1 in '+file);
-  if(!html.includes('support@ringlochid.me'))throw Error('Missing contact in '+file);
+  if(!html.includes('saad.abushendi@gmail.com'))throw Error('Missing contact in '+file);
   if(config.origin){
     const canonical=pageUrl(config.origin,canonicalSlug(slug,metadata));
     if((html.match(/rel="canonical"/g)||[]).length!==1 || !html.includes('<link rel="canonical" href="'+canonical+'">'))throw Error('Incorrect canonical URL in '+file);

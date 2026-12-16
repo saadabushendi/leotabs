@@ -15,7 +15,7 @@ test('first install opens one local guide and registers a fixed uninstall URL',a
   const {browser,pages,exits}=fixture();
   await handleInstalled(browser,{reason:'install'});
   assert.deepEqual(pages,[{url:'chrome-extension://test/app.html#onboarding'}]);
-  assert.deepEqual(exits,['https://ringlochid.me/leotabs/uninstalled/']);
+  assert.deepEqual(exits,['https://saadabushendi.github.io/leotabs/uninstalled/']);
   assert.equal(new URL(UNINSTALL_URL).search,'');
 });
 test('extension reloads, upgrades and browser updates never open onboarding tabs',async()=>{

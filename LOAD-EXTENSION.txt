@@ -23,4 +23,4 @@ Alt+Q opens the switcher; Alt+Shift+Q opens the library; Alt+Shift+K opens searc
 Back up before changing installations. Unpacked and store installations can
 have different IDs and separate data. Export Backup JSON from the original
 copy, import into the destination, and check the collections before removing
-the original. See https://ringlochid.me/leotabs/docs/import-export/.
+the original. See https://saadabushendi.github.io/leotabs/docs/import-export/.

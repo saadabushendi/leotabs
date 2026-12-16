@@ -24,7 +24,7 @@ export function structuredData(slug, title, config, metadata) {
     '@type': 'WebPage', '@id': canonical + '#webpage', url: canonical,
     name: metadata[slug].title, description: metadata[slug].description, inLanguage: 'en',
     about: {'@type': 'Thing', name: 'LeoTabs', url: config.origin,
-      sameAs: ['https://github.com/ringlochid/leotabs', config.storeUrl]}
+      sameAs: ['https://github.com/saadabushendi/leotabs', config.storeUrl]}
   }];
   if (!slug) graph[0].primaryImageOfPage = {'@type': 'ImageObject',
     url: new URL('assets/library.png', config.origin).href, width: 1920, height: 1200};

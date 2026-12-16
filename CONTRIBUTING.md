@@ -16,7 +16,7 @@ New network requests, permissions, dependencies and retained data need an explic
 
 Contributions use MPL-2.0. Keep SPDX headers and third-party attribution, and submit only work you have the right to contribute. No CLA or copyright assignment is requested. Maintainers may decline changes outside the product's purpose or maintenance capacity.
 
-Report vulnerabilities privately under SECURITY.md. Ordinary support: support@ringlochid.me.
+Report vulnerabilities privately under SECURITY.md. Ordinary support: saad.abushendi@gmail.com.
 
 ## Documentation and repository hygiene
 

@@ -31,4 +31,4 @@ Connecting a service? Go straight to [AI setup](ai.md) or [Notion setup](notion.
 - [Troubleshooting](troubleshooting.md): common issues and safe next steps.
 - [Full privacy policy](../extension/privacy.html): data handling, retention and contact details.
 
-Need help? Email [support@ringlochid.me](mailto:support@ringlochid.me). Include your browser and LeoTabs versions and a small example, without credentials or personal browsing data.
+Need help? Email [saad.abushendi@gmail.com](mailto:saad.abushendi@gmail.com). Include your browser and LeoTabs versions and a small example, without credentials or personal browsing data.

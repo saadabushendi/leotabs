@@ -11,4 +11,4 @@ about: Report a reproducible problem using sample data
 
 **Relevant screenshot or error, with personal data removed**
 
-Do not attach credentials, browser profiles or full browsing backups. Send security reports privately to support@ringlochid.me.
+Do not attach credentials, browser profiles or full browsing backups. Send security reports privately to saad.abushendi@gmail.com.

@@ -2,7 +2,7 @@
 
 A free, open-source tab and bookmark organizer for Chrome and Edge. Save tabs and imported bookmarks as project collections, organise them into spaces, and reopen your work when you're ready to continue. Find open tabs and saved links with search or the visual keyboard switcher.
 
-[Add to Chrome](https://chromewebstore.google.com/detail/leotabs/heolckkdeandgagkiefggcneodniojhb) · [User guide](https://ringlochid.me/leotabs/docs/) · [Website](https://ringlochid.me/leotabs/) · [Contribute](#contribute)
+[Add to Chrome](https://chromewebstore.google.com/detail/leotabs/heolckkdeandgagkiefggcneodniojhb) · [User guide](https://saadabushendi.github.io/leotabs/docs/) · [Website](https://saadabushendi.github.io/leotabs/) · [Contribute](#contribute)
 
 ![LeoTabs library with open tabs on the left and coding collections, groups and notes on the right](website/assets/library.png)
 
@@ -19,10 +19,10 @@ LeoTabs is free to use. Everyday tab management works without an account or an A
 
 ## Guides for your workflow
 
-- [Save and reopen Chrome or Edge tabs](https://ringlochid.me/leotabs/docs/saving-switching/)
-- [Organize tabs and bookmarks by project](https://ringlochid.me/leotabs/docs/library/)
-- [Import OneTab, Toby or browser bookmarks](https://ringlochid.me/leotabs/docs/migrate-tabs/)
-- [Export tabs and saved links to Notion](https://ringlochid.me/leotabs/docs/notion/)
+- [Save and reopen Chrome or Edge tabs](https://saadabushendi.github.io/leotabs/docs/saving-switching/)
+- [Organize tabs and bookmarks by project](https://saadabushendi.github.io/leotabs/docs/library/)
+- [Import OneTab, Toby or browser bookmarks](https://saadabushendi.github.io/leotabs/docs/migrate-tabs/)
+- [Export tabs and saved links to Notion](https://saadabushendi.github.io/leotabs/docs/notion/)
 
 Imported bookmarks live in LeoTabs collections. They are separate copies, not a continuously synchronized view of your browser's bookmark tree.
 
@@ -36,7 +36,7 @@ Use Chrome 123 or newer, or a compatible Chromium browser such as Edge.
 
 The store installation does not need Developer mode or Node.js. For a development copy, use [Run locally](#run-locally).
 
-Moving from an unpacked copy? Export **Settings → Export & import → Backup JSON** from that copy first. Install the store version, import the backup and check your collections before removing the old installation. [Migration instructions](https://ringlochid.me/leotabs/docs/import-export/).
+Moving from an unpacked copy? Export **Settings → Export & import → Backup JSON** from that copy first. Install the store version, import the backup and check your collections before removing the old installation. [Migration instructions](https://saadabushendi.github.io/leotabs/docs/import-export/).
 
 ## Save your first collection
 
@@ -47,7 +47,7 @@ Moving from an unpacked copy? Export **Settings → Export & import → Backup J
 
 To add tabs to an existing collection, drag them from Open tabs into that collection. The original browser tabs stay open.
 
-Choose **Open** to add its saved pages to your browser, or **Switch** to make it the current collection in that window. Switch lets you decide what to save from the outgoing work; pinned tabs stay open. See [Saving and switching](https://ringlochid.me/leotabs/docs/saving-switching/).
+Choose **Open** to add its saved pages to your browser, or **Switch** to make it the current collection in that window. Switch lets you decide what to save from the outgoing work; pinned tabs stay open. See [Saving and switching](https://saadabushendi.github.io/leotabs/docs/saving-switching/).
 
 ## Keyboard shortcuts
 
@@ -59,7 +59,7 @@ Choose **Open** to add its saved pages to your browser, or **Switch** to make it
 
 Change bindings at `chrome://extensions/shortcuts` or `edge://extensions/shortcuts`. If a shortcut is unavailable, check for a conflict with another extension or your operating system.
 
-In search, type `@` to choose a collection or `/` to find an action. Use the arrow keys and Enter to select a result. [More search and shortcut options](https://ringlochid.me/leotabs/docs/search-shortcuts/).
+In search, type `@` to choose a collection or `/` to find an action. Use the arrow keys and Enter to select a result. [More search and shortcut options](https://saadabushendi.github.io/leotabs/docs/search-shortcuts/).
 
 ![LeoTabs visual switcher showing grouped tab previews over the current web page](website/assets/switcher.png)
 
@@ -69,13 +69,13 @@ In search, type `@` to choose a collection or `/` to find an action. Use the arr
 
 Connect OpenAI, Anthropic, Google Gemini, DeepSeek or an OpenAI-compatible endpoint in **Settings → AI connection** using your own API key. AI can group tabs by topic and organise a collection's name, groups and note. Once a connection is saved and access is granted, newly saved collections can also be named automatically.
 
-Your provider may charge for API usage. The [AI guide](https://ringlochid.me/leotabs/docs/ai/) covers setup, supported actions, data sent to the provider, and troubleshooting.
+Your provider may charge for API usage. The [AI guide](https://saadabushendi.github.io/leotabs/docs/ai/) covers setup, supported actions, data sent to the provider, and troubleshooting.
 
 ### Notion
 
 Export one collection or your whole library as pages containing links, groups and notes. Add an internal connection token and a parent page ID in **Settings → Notion**, give that connection access to the parent page in Notion, then choose **Send to Notion** from an export menu.
 
-Exports are snapshots: later changes in LeoTabs or Notion do not sync. Follow the [Notion guide](https://ringlochid.me/leotabs/docs/notion/) for permissions, destination setup and resuming interrupted exports.
+Exports are snapshots: later changes in LeoTabs or Notion do not sync. Follow the [Notion guide](https://saadabushendi.github.io/leotabs/docs/notion/) for permissions, destination setup and resuming interrupted exports.
 
 ## Privacy and backups
 
@@ -85,18 +85,18 @@ The visual switcher can cache a screenshot of the current page. Automatic previe
 
 Use **Settings → Export & import → Backup JSON** before uninstalling or moving to another browser profile. A backup preserves your saved library, not unsaved forms or the full state of a web page.
 
-[Backup and import guide](https://ringlochid.me/leotabs/docs/import-export/) · [Privacy policy](https://ringlochid.me/leotabs/privacy/) · [Permissions](https://ringlochid.me/leotabs/permissions/)
+[Backup and import guide](https://saadabushendi.github.io/leotabs/docs/import-export/) · [Privacy policy](https://saadabushendi.github.io/leotabs/privacy/) · [Permissions](https://saadabushendi.github.io/leotabs/permissions/)
 
 ## Contribute
 
-Bug reports, documentation improvements and focused pull requests are welcome. For a substantial feature or redesign, [open an issue](https://github.com/ringlochid/leotabs/issues) to discuss the user problem and proposed change first.
+Bug reports, documentation improvements and focused pull requests are welcome. For a substantial feature or redesign, [open an issue](https://github.com/saadabushendi/leotabs/issues) to discuss the user problem and proposed change first.
 
 ### Run locally
 
 Install **Node.js 22 or newer**, npm and Git, then run:
 
 ```sh
-git clone https://github.com/ringlochid/leotabs.git
+git clone https://github.com/saadabushendi/leotabs.git
 cd leotabs
 npm ci
 npm run build
@@ -139,11 +139,11 @@ To create an installable ZIP, run `npm run package` after building. It writes `o
 
 ## Help
 
-Start with the [user guide](https://ringlochid.me/leotabs/docs/) or [troubleshooting](https://ringlochid.me/leotabs/docs/troubleshooting/). For bugs, include your browser and LeoTabs versions, steps to reproduce, and what you expected to happen in an [issue](https://github.com/ringlochid/leotabs/issues).
+Start with the [user guide](https://saadabushendi.github.io/leotabs/docs/) or [troubleshooting](https://saadabushendi.github.io/leotabs/docs/troubleshooting/). For bugs, include your browser and LeoTabs versions, steps to reproduce, and what you expected to happen in an [issue](https://github.com/saadabushendi/leotabs/issues).
 
-For private support or security reports, email [support@ringlochid.me](mailto:support@ringlochid.me). Keep API keys, private browsing data and security-sensitive details out of public issues.
+For private support or security reports, email [saad.abushendi@gmail.com](mailto:saad.abushendi@gmail.com). Keep API keys, private browsing data and security-sensitive details out of public issues.
 
-Maintained by [Leo (ringlochid)](https://github.com/ringlochid).
+Maintained by [Saad (saadabushendi)](https://github.com/saadabushendi).
 
 ## License
 

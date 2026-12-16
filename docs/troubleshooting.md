@@ -60,6 +60,6 @@ The message counts confirmed closures and skipped tabs separately. Choose **Deta
 
 ## Report an issue safely
 
-Email [support@ringlochid.me](mailto:support@ringlochid.me) with the LeoTabs version, browser/OS version, expected result and reproduction steps. A short example with harmless pages is more useful than a complete personal library.
+Email [saad.abushendi@gmail.com](mailto:saad.abushendi@gmail.com) with the LeoTabs version, browser/OS version, expected result and reproduction steps. A short example with harmless pages is more useful than a complete personal library.
 
 Review screenshots and logs for URLs, email addresses, credentials and private notes. Report security issues privately with the subject “LeoTabs security report”.

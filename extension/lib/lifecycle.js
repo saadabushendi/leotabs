@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-export const UNINSTALL_URL = 'https://ringlochid.me/leotabs/uninstalled/';
+export const UNINSTALL_URL = 'https://saadabushendi.github.io/leotabs/uninstalled/';
 
 export async function handleInstalled(browser, details) {
   // Register on updates too, so existing installations get the current exit page.

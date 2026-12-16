@@ -138,8 +138,8 @@ try {
       // Exercise the real uninstall event against local generated pages only.
       const file=path.join(fixture,'lib/lifecycle.js');
       const source=await fs.readFile(file,'utf8');
-      assert.equal(source.split('https://ringlochid.me/leotabs/uninstalled/').length-1,1);
-      await fs.writeFile(file,source.replace('https://ringlochid.me/leotabs/uninstalled/',origin+'/leotabs/uninstalled/'));
+      assert.equal(source.split('https://saadabushendi.github.io/leotabs/uninstalled/').length-1,1);
+      await fs.writeFile(file,source.replace('https://saadabushendi.github.io/leotabs/uninstalled/',origin+'/leotabs/uninstalled/'));
     }
     if (name === 'notion-library') {
       // Redirect only this disposable fixture; no test writes to a real account.
