@@ -108,6 +108,13 @@ kbd{display:inline-block;font:12px ui-monospace,SFMono-Regular,Consolas,monospac
 .site-foot nav{display:flex;gap:12px 22px;flex-wrap:wrap}
 .site-foot a{text-decoration:none}
 .site-foot a:hover{text-decoration:underline}
+.share-page{max-width:760px;margin:0 auto;padding:64px 0 88px}
+.share-page .lead{font-size:18px;color:var(--muted)}
+.share-card{margin:28px 0;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.share-url{margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font:13px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.share-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.share-actions .button{min-height:42px}
+.share-page code{font:.87em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--surface);padding:2px 5px;border-radius:3px}
 .prose{max-width:760px;padding:64px 0 88px;margin-inline:auto}
 .prose h1{font-size:clamp(36px,4vw,48px);letter-spacing:-.045em;margin-bottom:26px}
 .prose h2{font-size:27px;margin:48px 0 18px;letter-spacing:-.03em}

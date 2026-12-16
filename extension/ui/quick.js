@@ -54,20 +54,20 @@ export async function startQuick() {
   theme(data.state.settings.theme);
   const close = () =>
     globalThis.__neoCloseOverlay ? globalThis.__neoCloseOverlay() : window.close();
-  const search = el('input', { id: 'quick-search', type: 'search', 'aria-label': 'Search tabs', 'aria-keyshortcuts': '/', title: 'Press / to search' });
+  const search = el('input', { id: 'quick-search', type: 'search', 'aria-label': 'البحث في التبويبات', 'aria-keyshortcuts': '/', title: 'اضغط / للبحث' });
   search.value = continuation?.query || '';
   const results = el('main', { id: 'quick-results', class: 'quick-grid' });
   const scope = el('div', { class: 'search-scope', hidden: true });
   const scopeBar = el('div', {
     class: 'browse-scopes',
     role: 'group',
-    'aria-label': 'Search scope',
+    'aria-label': 'نطاق البحث',
   });
   const scopeButtons = new Map();
   for (const [id, label] of [
-    ['window', 'This window'],
-    ['all', 'All windows'],
-    ['recent', 'Recently closed'],
+    ['window', 'هذه النافذة'],
+    ['all', 'كل النوافذ'],
+    ['recent', 'المغلقة مؤخراً'],
   ]) {
     const b = button(label, () => setBrowseMode(id));
     b.dataset.mode = id;
@@ -75,7 +75,7 @@ export async function startQuick() {
     scopeBar.append(b);
   }
   const audioButton = button(
-    'Audio',
+    'صوت',
     () => {
       audioOnly = !audioOnly;
       controller.render();
@@ -84,7 +84,7 @@ export async function startQuick() {
   );
 
   const clearSearch = button(
-    'Clear search',
+    'مسح البحث',
     () => {
       search.value = '';
       controller.render();
@@ -92,14 +92,14 @@ export async function startQuick() {
     },
     { className: 'clear-search' },
   );
-  clearSearch.replaceChildren('Clear');
-  const collectionsButton = button('Collections', () => setBrowseMode('collections'), {
+  clearSearch.replaceChildren('مسح');
+  const collectionsButton = button('المجموعات', () => setBrowseMode('collections'), {
     glyph: 'group',
   });
-  const title = el('h1', {}, 'Open tabs'),
+  const title = el('h1', {}, 'التبويبات المفتوحة'),
     summary = el('span', { class: 'muted' });
   const back = button(
-    'All tabs',
+    'كل التبويبات',
     () => {
       groupId = null;
       controller.render();
@@ -108,7 +108,7 @@ export async function startQuick() {
     { glyph: 'back' },
   );
   const previewButton = button(
-    'Previews',
+    'معاينات',
     () => {
       list = false;
       controller.render();
@@ -116,19 +116,19 @@ export async function startQuick() {
     { glyph: 'grid' },
   );
   const listButton = button(
-    'List',
+    'قائمة',
     () => {
       list = true;
       controller.render();
     },
     { glyph: 'list' },
   );
-  const selectButton = button('Select', () => setSelecting(!selecting), { glyph: 'select' });
+  const selectButton = button('تحديد', () => setSelecting(!selecting), { glyph: 'select' });
   selectButton.id = 'select-mode';
   selectButton.className = 'selection-mode-button';
   const selectionCount = el('strong', { 'aria-live': 'polite' });
   const groupButton = button(
-    'Group',
+    'تجميع',
     task(() =>
       manage(async () => {
         const result = await rpc('group-tabs', { tabIds: [...selected] });
@@ -140,30 +140,30 @@ export async function startQuick() {
     { glyph: 'group' },
   );
   const ungroupButton = button(
-    'Ungroup',
+    'فك التجميع',
     task(() =>
       manage(async () => {
         await rpc('ungroup-tabs', { tabIds: [...selected] });
         await refresh();
-        toast('Tabs ungrouped');
+        toast('تم فك تجميع التبويبات');
       }),
     ),
     { glyph: 'ungroup' },
   );
   const closeButton = button(
-    'Close tabs',
+    'إغلاق التبويبات',
     task(() => closeTabs([...selected])),
     { glyph: 'close' },
   );
-  const selectAll = button('Select all', () => {
+  const selectAll = button('تحديد الكل', () => {
     for (const tab of visibleTabs()) selected.add(tab.id);
     updateSelection();
   });
-  const clear = button('Clear', () => {
+  const clear = button('مسح', () => {
     selected.clear();
     updateSelection();
   });
-  const saveSelected = button('Save tabs', () => actions.save(), { glyph: 'tray' });
+  const saveSelected = button('حفظ التبويبات', () => actions.save(), { glyph: 'tray' });
   const toolbar = el(
     'div',
     { class: 'selection-toolbar', hidden: true },

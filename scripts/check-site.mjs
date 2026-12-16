@@ -9,7 +9,7 @@ const config=JSON.parse(await fs.readFile('website/config.json','utf8'));
 if(process.argv.includes('--preview'))config.origin=null;
 const metadata=JSON.parse(await fs.readFile('website/seo.json','utf8'));
 const guides=await guidePages(fs);
-const pages=['index.html',...['privacy','permissions','support','changelog','uninstalled',...guides.map(g=>g.slug)].map(s=>s+'/index.html')];
+const pages=['index.html',...['share','privacy','permissions','support','changelog','uninstalled',...guides.map(g=>g.slug)].map(s=>s+'/index.html')];
 const titles=new Set(),descriptions=new Set(),expectedSitemap=new Set();
 const decode=text=>text.replace(/&(?:amp|lt|gt|quot|#39);/g,value=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"}[value]));
 for(const file of pages){
@@ -26,6 +26,7 @@ for(const file of pages){
   const themeTag='<script src="'+prefix+'assets/theme.js"></script>';
   if(html.split(themeTag).length!==2)throw Error('Expected one local theme script in '+file);
   const videoTag='<script src="assets/video.js" defer></script>';
+  const shareTag='<script src="'+prefix+'assets/share.js" defer></script>';
   if(file==='index.html' && html.split(videoTag).length!==2)throw Error('Expected the local video script on the homepage.');
   const dataScripts=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   if(dataScripts.length!==(config.origin && slug!=='uninstalled'?1:0))throw Error('Unexpected JSON-LD count: '+file);
@@ -40,7 +41,7 @@ for(const file of pages){
     const hash=createHash('sha256').update(json).digest('base64');
     if(!html.includes("'sha256-"+hash+"'"))throw Error('CSP must allow exactly the generated JSON-LD: '+file);
   }
-  const permittedScripts=html.replace(themeTag,'').replace(file==='index.html'?videoTag:'\0','').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g,'');
+  const permittedScripts=html.replace(themeTag,'').replace(file==='index.html'?videoTag:'\0','').replace(file==='share/index.html'?shareTag:'\0','').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g,'');
   if(/<script|<iframe|\son\w+=|\{\{/i.test(permittedScripts))throw Error('Unexpected script, eagerly loaded embed or unresolved placeholder in '+file);
   if(file==='index.html' && (!html.includes('data-video-id="'+config.videoId+'"') || !html.includes("frame-src https://www.youtube-nocookie.com")))throw Error('Missing video trigger or player CSP.');
   if(!html.includes('aria-label="Colour theme"'))throw Error('Missing accessible theme control in '+file);

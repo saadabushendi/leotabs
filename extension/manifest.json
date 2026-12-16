@@ -3,10 +3,10 @@
   "omnibox": {
     "keyword": "leotabs"
   },
-  "name": "LeoTabs \u2014 Tab Manager & Switcher",
+  "name": "ليو تابس — منظم التبويبات والمواقع",
   "version": "0.15.2",
   "minimum_chrome_version": "123",
-  "description": "Find open pages, put work away, and resume only what you need. Local collections, groups, notes and portable exports.",
+  "description": "نظّم التبويبات المفتوحة ومواقعك المحفوظة في مجموعات ومساحات عمل مع بحث سريع وذكاء اصطناعي.",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -19,6 +19,7 @@
     "storage",
     "activeTab",
     "scripting",
+    "nativeMessaging",
     "unlimitedStorage",
     "sessions",
     "alarms",
@@ -36,7 +37,8 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Open LeoTabs library",
+    "default_title": "فتح مكتبة ليو تابس",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
       "20": "icons/20.png",
@@ -53,19 +55,19 @@
       "suggested_key": {
         "default": "Alt+Shift+K"
       },
-      "description": "Open search only (tabs, @collections and /commands)"
+      "description": "فتح البحث فقط (التبويبات والمجموعات والأوامر)"
     },
     "open-library": {
       "suggested_key": {
         "default": "Alt+Shift+Q"
       },
-      "description": "Open your library"
+      "description": "فتح المكتبة"
     },
     "open-switcher": {
       "suggested_key": {
         "default": "Alt+Q"
       },
-      "description": "Toggle visual tab switcher"
+      "description": "تبديل مبدّل التبويبات المرئي"
     }
   },
   "content_security_policy": {

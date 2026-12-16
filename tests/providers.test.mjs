@@ -97,7 +97,8 @@ test('current provider defaults and one-time migration preserve custom and later
   assert.equal(PROVIDERS.gemini.model,'gemini-3.8-flash');
   assert.equal(PROVIDERS.claude.model,'claude-sonnet-5');
   assert.equal(PROVIDERS.deepseek.model,'deepseek-v4-flash');
-  assert.equal(initialState().settings.model,PROVIDERS.gemini.model);
+  assert.equal(PROVIDERS.edaad.model,'gemini/gemini-3.1-flash-lite');
+  assert.equal(initialState().settings.model,PROVIDERS.edaad.model);
   for(const [provider,model] of [['gemini','gemini-2.5-flash'],['openai','gpt-5-mini']]) {
     const s=initialState();s.settings={provider,model};
     assert.equal(migrate(s).settings.model,PROVIDERS[provider].model);

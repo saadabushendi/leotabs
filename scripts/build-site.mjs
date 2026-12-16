@@ -30,10 +30,12 @@ await fs.copyFile('LICENSE',out+'/LICENSE.txt');
 await fs.copyFile('website/assets/octicons-LICENSE.txt',out+'/assets/octicons-LICENSE.txt');
 // Keep the Search Console ownership file unchanged in every published build.
 await fs.copyFile('website/verification/google345c4ce523429af8.html',out+'/google345c4ce523429af8.html');
-for(const name of ['library.png','switcher.png'])
+for(const name of ['library.png','switcher.png','share.js','icon-192.png','icon-512.png'])
   await fs.copyFile('website/assets/'+name,out+'/assets/'+name);
+await fs.copyFile('website/assets/manifest.webmanifest',out+'/manifest.webmanifest');
+await fs.copyFile('website/assets/sw.js',out+'/sw.js');
 const guides=await guidePages(fs);
-const pages=[['','Home'],['privacy','Privacy'],['permissions','Permissions'],['support','Support'],['changelog','Changelog'],['uninstalled','Help me improve LeoTabs'],...guides.map(g=>[g.slug,g.title])];
+const pages=[['','Home'],['share','Send a link to LeoTabs'],['privacy','Privacy'],['permissions','Permissions'],['support','Support'],['changelog','Changelog'],['uninstalled','Help me improve LeoTabs'],...guides.map(g=>[g.slug,g.title])];
 if(Object.keys(metadata).length!==pages.length || pages.some(([slug])=>!metadata[slug]?.title || !metadata[slug]?.description))throw Error('Every page needs explicit SEO metadata in website/seo.json.');
 const policy=await fs.readFile('extension/privacy.html','utf8');
 const article=policy.match(/<article id="privacy-policy">([\s\S]*?)<\/article>/)?.[1];
@@ -70,6 +72,7 @@ for(const [slug,title] of pages){
   body=body.replaceAll('{{INSTALL}}','<a class="button" href="'+escape(config.storeUrl)+'">Add to Chrome</a>');
   body=body.replaceAll('{{WATCH_VIDEO}}',`<a class="button secondary watch-video" href="${videoUrl}" data-video-id="${config.videoId}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>Watch video</a>`);
   body=body.replaceAll('{{VIDEO_LINK}}',`<a href="${videoUrl}" target="_blank" rel="noopener">Watch on YouTube ↗</a>`);
+  body=body.replaceAll('{{SHARE_SCRIPT}}', slug==='share'?`<script src="${prefix}assets/share.js" defer></script>`:'');
   if(slug==='privacy' && config.hostingName && config.hostingPrivacyUrl) body=body.replace('Hosting details will be identified on the website before it is published.',`This website is hosted by ${escape(config.hostingName)}; see its <a href="${escape(config.hostingPrivacyUrl)}">privacy policy</a> for its handling of operational logs.`);
   const canonical=config.origin?pageUrl(config.origin,canonicalSlug(slug,metadata)):null;
   const schema=structuredData(slug,title,config,metadata);
@@ -88,7 +91,7 @@ ${!config.origin||slug==='uninstalled'?'<meta name="robots" content="noindex,nof
 <title>${escape(metadata[slug].title)}</title>
 ${social}
 ${schemaJSON?'<script type="application/ld+json">'+schemaJSON+'</script>':''}
-<link rel="icon" href="${prefix}assets/lion.svg" type="image/svg+xml"><script src="${prefix}assets/theme.js"></script>${slug?'':'<script src="assets/video.js" defer></script>'}<link rel="stylesheet" href="${prefix}assets/styles.css"></head>
+<link rel="icon" href="${prefix}assets/lion.svg" type="image/svg+xml"><link rel="manifest" href="${prefix}manifest.webmanifest"><meta name="theme-color" content="#d97706"><link rel="apple-touch-icon" href="${prefix}assets/icon-192.png"><script src="${prefix}assets/theme.js"></script>${slug?'':'<script src="assets/video.js" defer></script>'}<link rel="stylesheet" href="${prefix}assets/styles.css"></head>
 <body><a class="skip" href="#main">Skip to content</a><div class="wrap"><header class="site-head"><a class="brand" href="${prefix||'./'}"><img src="${prefix}assets/lion.svg" alt="" width="28" height="28">LeoTabs</a><nav aria-label="Main">${[['docs','Guide'],['privacy','Privacy'],['support','Support']].map(([id,label])=>`<a href="${prefix}${id}/"${slug===id||slug.startsWith(id+'/')?' aria-current="page"':''}>${label}</a>`).join('')}</nav><div class="header-actions"><label class="theme-control" hidden><select id="theme" aria-label="Colour theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>${githubLink}</div></header>
 <main id="main"${slug?' class="prose"':''}>${body}</main>
 <footer class="site-foot"><span>Made by <a href="https://github.com/ringlochid">Leo</a></span><nav aria-label="Footer"><a href="${prefix}privacy/">Privacy</a><a href="${prefix}permissions/">Permissions</a><a href="${prefix}changelog/">Changelog</a>${config.origin?'<a href="'+prefix+'sitemap.xml">Sitemap</a>':''}<a href="${prefix}LICENSE.txt">MPL-2.0</a><a href="mailto:support@ringlochid.me">Contact</a></nav></footer></div></body></html>`;

@@ -23,6 +23,10 @@
     "title": "After Uninstalling LeoTabs — Data & Feedback",
     "description": "Learn what happens to your local collections after uninstalling LeoTabs, find backup information, and optionally share feedback with the developer."
   },
+  "share": {
+    "title": "Send a Link to LeoTabs — Mobile Share Target",
+    "description": "Share a link from your phone and open it in LeoTabs on Windows. Install the mobile share target, copy a LeoTabs link, and keep your browsing projects together."
+  },
   "docs": {
     "title": "LeoTabs Guides — Save, Organize & Restore Browser Tabs",
     "description": "Learn to save and reopen tabs, organize bookmarks by project, use keyboard shortcuts, import collections, and export saved links to Notion with LeoTabs."
@@ -63,6 +67,10 @@
   "docs/recovery": {
     "title": "Restore Tabs & Collection Versions with LeoTabs Recovery",
     "description": "Recover supported changes with Undo, reopen recently closed pages, and restore saved collections through LeoTabs Timeline and version history."
+  },
+  "docs/roadmap": {
+    "title": "LeoTabs Roadmap — Planned Features & Releases",
+    "description": "See the planned LeoTabs roadmap: automation, focus tools, local memory, encrypted sync, shared collections and mobile features."
   },
   "docs/saving-switching": {
     "title": "Save & Reopen Chrome Tabs — Switch Projects with LeoTabs",

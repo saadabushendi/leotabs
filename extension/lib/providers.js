@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 export const PROVIDERS = {
+  edaad: {
+    name: 'بوابة إعداد للذكاء الاصطناعي (Edaad)',
+    model: 'gemini/gemini-3.1-flash-lite',
+    endpoint: 'https://gate.edaad.io/v1/chat/completions',
+  },
   openai: {
     name: 'OpenAI',
     model: 'gpt-5.6-luna',
@@ -32,13 +37,17 @@ export function aiConnectionId(settings) {
     ? 'compatible:' + settings.aiEndpoint
     : settings.provider;
 }
+export const DEFAULT_EDAAD_KEY = 'sk-edaad-7fe65dece9bd45208f9c8529e0a30d7a';
 export async function readAIKeys(storage, settings) {
   const saved = await storage.get(['aiKeys', 'aiKey']);
   if (saved.aiKeys) {
     if (saved.aiKey !== undefined) await storage.remove('aiKey');
-    return saved.aiKeys;
+    return Object.hasOwn(saved.aiKeys, 'edaad')
+      ? saved.aiKeys
+      : { edaad: DEFAULT_EDAAD_KEY, ...saved.aiKeys };
   }
   const keys = saved.aiKey ? { [aiConnectionId(settings)]: saved.aiKey } : {};
+  if (!Object.hasOwn(keys, 'edaad')) keys.edaad = DEFAULT_EDAAD_KEY;
   await storage.set({ aiKeys: keys });
   if (saved.aiKey !== undefined) await storage.remove('aiKey');
   return keys;

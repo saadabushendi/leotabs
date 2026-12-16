@@ -2,7 +2,7 @@
 export const SCHEMA = 1;
 import { validColor } from './colors.js';
 import { syncCollectionOrder } from './collection-order.js';
-import { duplicateKey, localFileURL } from './tab-policy.js';
+import { duplicateKey, localFileURL, localPathToFileURL } from './tab-policy.js';
 import { DEFAULT_RULES } from './arrange.js';
 import {PROVIDERS, MODEL_DEFAULTS_VERSION, migrateModelDefaults} from './providers.js';
 export const PALETTE = ['mint', 'blue', 'lavender', 'peach', 'rose', 'teal', 'yellow', 'grey'];
@@ -24,7 +24,7 @@ export function initialState() {
   return {
     schema: SCHEMA,
     revision: 0,
-    spaces: [{ id: 'main', name: 'My space' }],
+    spaces: [{ id: 'main', name: 'مساحتي' }],
     collections: [],
     settings: {
       theme: 'system',
@@ -35,15 +35,20 @@ export function initialState() {
       currentWindowOnly: true,
       closeAfterStash: true,
       autoUpdateDefault: false,
-      provider: 'gemini',
-      model: PROVIDERS.gemini.model,
+      provider: 'edaad',
+      model: PROVIDERS.edaad.model,
       modelDefaultsVersion: MODEL_DEFAULTS_VERSION,
-      aiEndpoint: '',
+      aiEndpoint: PROVIDERS.edaad.endpoint,
       notionParent: '',
       rules: structuredClone(DEFAULT_RULES),
       autoGroup: true,
       regroupExisting: true,
       websiteGrouping: true,
+      searchEngine: 'google',
+      customSearchUrl: '',
+      tabBudget: 0,
+      recipes: [],
+      performanceMode: false,
     },
   };
 }
@@ -67,14 +72,14 @@ export function migrate(state) {
   };
 }
 export function validateSpaces(spaces) {
-  if (!spaces) return [{ id: 'main', name: 'My space' }];
+  if (!spaces) return [{ id: 'main', name: 'مساحتي' }];
   if (!Array.isArray(spaces) || !spaces.length || spaces.length > 100)
     throw new Error('The library needs 1–100 spaces');
   const ids = new Set();
   return spaces.map((s) => {
     if (!s || typeof s.id !== 'string' || !s.id || ids.has(s.id)) throw new Error('A space has a missing or duplicate ID');
     ids.add(s.id);
-    return { id: text(s.id, 100), name: text(s.name).trim() || 'New space' };
+    return { id: text(s.id, 100), name: text(s.name).trim() || 'مساحة جديدة' };
   });
 }
 export function moveSpace(spaces, spaceId, beforeId) {
@@ -141,7 +146,7 @@ export function snapshotTabs(tabs, groups = []) {
   }
   return collection;
 }
-export function validateCollections(input, { freshIds = false } = {}) {
+export function validateCollections(input, { freshIds = false, allowLocal = false } = {}) {
   if (!Array.isArray(input) || input.length > 2000)
     throw new Error('Import exceeds the 2,000-collection limit');
   let count = 0;
@@ -178,9 +183,11 @@ export function validateCollections(input, { freshIds = false } = {}) {
     const omittedGroups = new Set();
     c.links = raw.links.flatMap((l) => {
       if (++count > 50000) throw new Error('Import exceeds the 50,000-link limit');
-      // Preserve web links in old backups without importing local documents.
-      if (localFileURL(l?.url)) { omittedGroups.add(map.get(l.groupId)); return []; }
-      const url = safeURL(l?.url);
+      // Preserve web links in old backups without importing local documents,
+      // unless the caller explicitly keeps local paths (live library state).
+      const local = localFileURL(l?.url);
+      if (local && !allowLocal) { omittedGroups.add(map.get(l.groupId)); return []; }
+      const url = local ? localPathToFileURL(l?.url) : safeURL(l?.url);
       if (!url) throw new Error('An imported URL is not supported');
       const id = freshIds ? uid() : text(l.id || uid(), 100);
       if (ids.has(id)) throw new Error('The import contains duplicate link IDs');

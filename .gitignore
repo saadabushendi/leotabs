@@ -16,3 +16,4 @@ node_modules/
 *.jsonl
 .DS_Store
 Thumbs.db
+.neon

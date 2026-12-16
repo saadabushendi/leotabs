@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>LeoTabs · Library</title>
+    <title>ليو تابس · المكتبة</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="icons/lion.svg" />
     <link rel="stylesheet" href="ui/styles.css" />
     <link rel="stylesheet" href="ui/onboarding.css" />
@@ -16,19 +16,19 @@
           <input
             id="tab-search"
             type="search"
-            placeholder="Search tabs, history & collections…"
-            aria-label="Search tabs, history and collections"
+            placeholder="ابحث في التبويبات والسجل والمجموعات…"
+            aria-label="ابحث في التبويبات والسجل والمجموعات"
           />
         </div>
         <div
           id="sidebar-scopes"
           class="browse-scopes sidebar-scopes"
           role="group"
-          aria-label="Search scope"
+          aria-label="نطاق البحث"
         ></div>
         <div class="section-heading">
           <div class="open-tabs-heading">
-            <h2>Open tabs <span id="tab-count"></span></h2>
+            <h2>التبويبات المفتوحة <span id="tab-count"></span></h2>
             <div id="tab-tools"></div>
           </div>
           <div id="tab-preferences"></div>
@@ -37,25 +37,55 @@
         <div id="tabs"></div>
         <section id="recent"></section>
         <div class="sidebar-bottom">
-          <button id="imports">Import</button><button id="recovery">Recovery</button>
+          <button id="imports">استيراد</button><button id="recovery">الاستعادة</button>
         </div>
       </aside>
       <main id="main">
         <header class="page-head">
-          <nav id="spaces" aria-label="Spaces"></nav>
           <div class="global-actions">
             <button
+              id="toggle-sidebar"
+              title="طي / إظهار الشريط الجانبي"
+              aria-label="طي أو إظهار الشريط الجانبي"
+            ></button>
+            <button
+              id="command-center"
+              title="مركز الأوامر (Ctrl+K)"
+              aria-label="مركز الأوامر"
+              aria-haspopup="dialog"
+            >⌘K</button>
+            <button
+              id="account"
+              title="حسابي والمزامنة"
+              aria-label="حسابي والمزامنة"
+              aria-haspopup="dialog"
+            >حسابي</button>
+            <button
               id="settings"
-              title="Settings"
-              aria-label="Settings"
+              title="الإعدادات"
+              aria-label="الإعدادات"
               aria-haspopup="dialog"
             ></button>
           </div>
+          <nav id="spaces" aria-label="المساحات"></nav>
           <div class="head-actions">
-            <button id="ai-tools" aria-label="Organise with AI" hidden>Organise with AI</button>
+            <button id="ai-tools" aria-label="التنظيم بالذكاء الاصطناعي" hidden>التنظيم بالذكاء الاصطناعي</button>
             <div id="current-collection"></div>
           </div>
         </header>
+        <div id="top-search-bar" class="top-search-bar">
+          <select id="top-search-mode" aria-label="نطاق البحث العلوي">
+            <option value="saved">المواقع المحفوظة</option>
+            <option value="web">بحث الويب</option>
+          </select>
+          <input
+            id="top-search-input"
+            type="search"
+            placeholder="ابحث في المواقع والمجموعات المحفوظة…"
+            aria-label="شريط البحث العلوي"
+          />
+          <button id="top-search-go" type="button" class="primary" hidden>بحث</button>
+        </div>
         <nav class="library-tools">
           <div id="breadcrumbs"></div>
           <div id="view-tools"></div>

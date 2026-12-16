@@ -29,6 +29,12 @@ import {collectionDropPlan} from './collection-drop.js';
 import { colorHex, colorInk } from '../lib/colors.js';
 import { updatePageIdentity } from '../lib/identity.js';
 import { PALETTE, duplicateCandidates, uid, newCollection, safeURL } from '../lib/model.js';
+import { localPathToFileURL } from '../lib/tab-policy.js';
+import { libraryHealth } from '../lib/health.js';
+import { tabBudgetExcess } from '../lib/recipes.js';
+import { buildMemoryIndex, searchMemory } from '../lib/memory.js';
+import { encodeShare, decodeShare } from '../lib/share.js';
+import { parseDeepLink } from '../lib/deep-link.js';
 import { parseImport, jsonExport, markdownExport, htmlExport } from '../lib/portable.js';
 import { orderedCollections, collectionAge } from '../lib/collection-workflow.js';
 import { highlightMatches, matchesPage, matchesCollection, countCollectionMatches } from './library-search.js';
@@ -238,6 +244,7 @@ async function refresh() {
   const recentChanged=renderInvalid||!data||JSON.stringify([data.recent,data.recentSessions,data.timeline])!==JSON.stringify([next.recent,next.recentSessions,next.timeline]);
   data = next;
   theme(data.state.settings.theme);
+  document.documentElement.dataset.performance = data.state.settings.performanceMode ? '1' : '';
   onboarding.syncTheme();
   if(tabsChanged) renderTabs();
   if (boardChanged) renderBoard({reuseCards:!renderInvalid});
@@ -417,7 +424,7 @@ function renderTabsContent() {
     }),
   );
   restoreScopeFocus();
-  $('#tab-search').placeholder = 'Search tabs, history & collections…';
+  $('#tab-search').placeholder = 'ابحث في التبويبات والسجل والمجموعات…';
   const restoreFocus = retainFocus($('#tabs'));
   const all = visibleTabs(),
     tabs = all.slice(0, tabLimit);
@@ -728,6 +735,90 @@ async function loadHistory() {
     }
   }
 }
+let selectingRecent = false;
+const selectedRecent = new Map();
+function saveRecentSelection(mode) {
+  const links = [...selectedRecent.values()];
+  if (!links.length) return toast('اختر موقعاً واحداً على الأقل من السجل', { error: true });
+  if (mode === 'temporary') {
+    return act(async () => {
+      await change('edit', {
+        kind: 'save-links',
+        links,
+        spaceId: activeSpace,
+        temporary: true,
+        label: 'Save history links',
+      });
+      selectedRecent.clear();
+      selectingRecent = false;
+      renderRecent();
+      toast(`تم حفظ ${links.length} موقع في مجموعة مؤقتة`);
+    })();
+  }
+  if (mode === 'new') {
+    const nameInput = el('input', { value: 'مواقع من السجل', 'aria-label': 'اسم المجموعة الجديدة' });
+    const apply = button(
+      'حفظ في مجموعة جديدة',
+      act(async () => {
+        apply.disabled = true;
+        try {
+          await change('edit', {
+            kind: 'save-links',
+            links,
+            spaceId: activeSpace,
+            newCollectionName: nameInput.value,
+            label: 'Save history links',
+          });
+          selectedRecent.clear();
+          selectingRecent = false;
+          close();
+          renderRecent();
+          toast(`تم حفظ ${links.length} موقع في مجموعة جديدة`);
+        } finally {
+          apply.disabled = false;
+        }
+      }),
+      { className: 'primary' },
+    );
+    const { close } = modal(
+      `ضم ${links.length} موقع في مجموعة جديدة`,
+      el('div', {}, el('label', { class: 'field' }, el('span', {}, 'اسم المجموعة'), nameInput)),
+      [button('إلغاء', () => close()), apply],
+    );
+    nameInput.focus();
+    nameInput.select();
+    return;
+  }
+  const list = orderedCollections(data.state.collections);
+  if (!list.length) return saveRecentSelection('new');
+  const choices = el('div', { class: 'collection-choices' });
+  const { close } = modal(
+    `إضافة ${links.length} موقع إلى مجموعة حالية`,
+    choices,
+    [button('إلغاء', () => close())],
+  );
+  choices.replaceChildren(
+    ...list.map((c) =>
+      button(
+        `${c.name} (${data.state.spaces.find((s) => s.id === c.spaceId)?.name || ''})`,
+        act(async () => {
+          await change('edit', {
+            kind: 'save-links',
+            links,
+            collectionId: c.id,
+            label: 'Save history links',
+          });
+          selectedRecent.clear();
+          selectingRecent = false;
+          close();
+          renderRecent();
+          toast(`تمت إضافة ${links.length} موقع إلى "${c.name}"`);
+        }),
+        { className: 'dialog-action' },
+      ),
+    ),
+  );
+}
 function renderRecent() {
   if (dragActive) { refreshAfterDrag = true; return; }
   const root = $('#recent');
@@ -736,17 +827,50 @@ function renderRecent() {
     el(
       'div',
       { class: 'recent-heading' },
-      el('h2', {}, recentMode === 'pages' ? 'Recent & history' : 'Timeline'),
-      button(
-        recentMode === 'pages' ? 'Timeline' : 'Recent & history',
-        () => {
-          recentMode = recentMode === 'pages' ? 'sessions' : 'pages';
-          refresh().catch(error=>toast(error.message,{error:true}));
-        },
-        { glyph: recentMode === 'pages' ? 'history' : 'back', className: 'recent-mode' },
+      el('h2', {}, recentMode === 'pages' ? 'الأخيرة والسجل' : 'الخط الزمني'),
+      el(
+        'div',
+        { style: 'display:flex;gap:4px;align-items:center' },
+        ...(recentMode === 'pages'
+          ? [
+              button(
+                selectingRecent ? 'إلغاء التحديد' : 'تحديد',
+                () => {
+                  selectingRecent = !selectingRecent;
+                  if (!selectingRecent) selectedRecent.clear();
+                  renderRecent();
+                },
+                { glyph: 'select', className: 'recent-mode' },
+              ),
+            ]
+          : []),
+        button(
+          recentMode === 'pages' ? 'الخط الزمني' : 'الأخيرة والسجل',
+          () => {
+            recentMode = recentMode === 'pages' ? 'sessions' : 'pages';
+            refresh().catch(error=>toast(error.message,{error:true}));
+          },
+          { glyph: recentMode === 'pages' ? 'history' : 'back', className: 'recent-mode' },
+        ),
       ),
     ),
   );
+  if (recentMode === 'pages' && (selectingRecent || selectedRecent.size)) {
+    root.append(
+      el(
+        'div',
+        { class: 'recent-selection-bar' },
+        el('span', { class: 'hint' }, `تم تحديد ${selectedRecent.size}`),
+        el(
+          'div',
+          { class: 'recent-selection-actions' },
+          button('مجموعة جديدة', () => saveRecentSelection('new'), { className: 'primary' }),
+          button('إضافة لحالية', () => saveRecentSelection('existing')),
+          button('مؤقتة', () => saveRecentSelection('temporary')),
+        ),
+      ),
+    );
+  }
   root.querySelector('.recent-mode').dataset.focusKey = 'recent-mode';
   if (recentMode === 'sessions') {
     renderSessionTimeline(root);
@@ -771,9 +895,19 @@ function renderRecent() {
   const pageButton = (page, closed) => {
     const live = data.tabs.find((t) => (t.resourceUrl || t.url) === page.url);
     const label = live ? 'Switch to tab' : closed ? 'Reopen tab' : 'Open tab';
+    const isChecked = selectedRecent.has(page.url);
+    const togglePick = () => {
+      if (selectedRecent.has(page.url)) selectedRecent.delete(page.url);
+      else selectedRecent.set(page.url, { url: page.url, title: page.title || page.url });
+      renderRecent();
+    };
     const b = button(
       page.title || domain(page.url),
       act(async () => {
+        if (selectingRecent) {
+          togglePick();
+          return;
+        }
         if (live) await rpc('activate', { tabId: live.id });
         else if (closed)
           await rpc('restore-recent-tab', {
@@ -785,11 +919,23 @@ function renderRecent() {
         await refresh();
       }),
       {
-        className: 'recent-page',
+        className: 'recent-page' + (isChecked ? ' selected' : ''),
         title: label + ': ' + (page.title || page.url) + '\n' + page.url,
       },
     );
+    const check = selectingRecent
+      ? el('input', {
+          type: 'checkbox',
+          checked: isChecked,
+          'aria-label': 'تحديد ' + (page.title || page.url),
+          onclick: (e) => {
+            e.stopPropagation();
+            togglePick();
+          },
+        })
+      : null;
     b.replaceChildren(
+      ...(check ? [check] : []),
       favicon(page),
       el(
         'span',
@@ -802,7 +948,7 @@ function renderRecent() {
     b.setAttribute('aria-label', label + ': ' + (page.title || page.url));
     return b;
   };
-  root.append(el('h3', { class: 'recent-section-label' }, 'Recently closed'));
+  root.append(el('h3', { class: 'recent-section-label' }, 'المغلقة مؤخراً'));
   const closedList = el(
     'div',
     { class: 'recent-pages' },
@@ -814,13 +960,13 @@ function renderRecent() {
       el(
         'p',
         { class: 'hint' },
-        query ? 'No recently closed matches.' : 'No recently closed tabs.',
+        query ? 'لا توجد نتائج مغلقة مؤخراً مطابقة.' : 'لا توجد تبويبات مغلقة مؤخراً.',
       ),
     );
   if (recent.length > recentLimit)
     root.append(
       button(
-        'Show more recently closed',
+        'عرض المزيد من المغلقة مؤخراً',
         () => {
           recentLimit += 12;
           renderRecent();
@@ -828,12 +974,12 @@ function renderRecent() {
         { className: 'recent-more' },
       ),
     );
-  root.append(el('h3', { class: 'recent-section-label history-divider' }, 'History'));
+  root.append(el('h3', { class: 'recent-section-label history-divider' }, 'السجل'));
   if (!historyAccess) {
     root.append(
-      el('p', { class: 'hint' }, 'Find pages you visited in the last 30 days.'),
+      el('p', { class: 'hint' }, 'ابحث عن الصفحات التي زرتها في آخر 30 يوماً.'),
       button(
-        'Enable history search',
+        'تفعيل البحث في السجل',
         act(async () => {
           const granted = await chrome.permissions.request({ permissions: ['history'] });
           if (granted) await loadHistory();
@@ -842,11 +988,11 @@ function renderRecent() {
       ),
     );
   } else if (historyBusy)
-    root.append(el('p', { class: 'hint', role: 'status' }, 'Searching history…'));
+    root.append(el('p', { class: 'hint', role: 'status' }, 'جاري البحث في السجل…'));
   else if (historyError)
     root.append(
       el('p', { class: 'hint', role: 'status' }, historyError),
-      button('Retry history', loadHistory),
+      button('إعادة محاولة السجل', loadHistory),
     );
   else {
     const pages = historyPages.filter((p) => matchesPage(p, query) && !seen.has(p.url));
@@ -862,13 +1008,13 @@ function renderRecent() {
         el(
           'p',
           { class: 'hint' },
-          query ? 'No other history matches.' : 'No other recent history.',
+          query ? 'لا توجد نتائج مطابقة في السجل.' : 'لا يوجد سجل حديث.',
         ),
       );
     if (pages.length > visitLimit)
       root.append(
         button(
-          'Show more history',
+          'عرض المزيد من السجل',
           () => {
             visitLimit += 12;
             renderRecent();
@@ -1078,23 +1224,82 @@ async function createCollection() {
     kind: 'create',
     id,
     beforeId,
-    name: 'New collection',
+    name: 'مجموعة جديدة',
     spaceId: activeSpace,
   });
   beginName(id + ':name');
 }
 async function createGroup(c) {
-  await change('edit', { kind: 'create-group', collectionId: c.id, name: 'Group' });
+  await change('edit', { kind: 'create-group', collectionId: c.id, name: 'مجموعة فرعية' });
   beginName(findCollection(c.id).groups.at(-1).id + ':name');
+}
+function collectionsInSpace(spaceId = activeSpace) {
+  return data.state.collections.filter((c) => c.spaceId === spaceId);
+}
+function mergeCollectionsDialog(spaceId = activeSpace) {
+  const spaceCols = collectionsInSpace(spaceId);
+  const allCols = data.state.collections;
+  if (allCols.length < 2) return toast('تحتاج إلى مجموعتين على الأقل للضم', { error: true });
+  const nameInput = el('input', { value: 'كل المواقع المجمّعة', 'aria-label': 'اسم المجموعة المجمّعة' });
+  const dedupe = el('input', { type: 'checkbox', checked: true });
+  const flatten = el('input', { type: 'checkbox', checked: false });
+  const allSpaces = el('input', { type: 'checkbox', checked: spaceCols.length < 2 });
+  if (spaceCols.length < 2) allSpaces.disabled = true;
+  const summary = el('p', { class: 'hint' });
+  const updateSummary = () => {
+    const list = allSpaces.checked ? allCols : spaceCols;
+    const totalLinks = list.reduce((n, c) => n + c.links.length, 0);
+    summary.textContent = `سيتم ضم ${list.length} مجموعة (${totalLinks} رابطاً) في مجموعة واحدة. يمكنك التراجع لاحقاً أو استخدام "تنظيم المجموعة بالذكاء الاصطناعي" لإعادة توزيعها حسب الاختصاص.`;
+  };
+  allSpaces.onchange = updateSummary;
+  updateSummary();
+  const apply = button(
+    'ضم في مجموعة واحدة',
+    act(async () => {
+      apply.disabled = true;
+      try {
+        await change('edit', {
+          kind: 'merge-collections',
+          spaceId,
+          allSpaces: allSpaces.checked,
+          name: nameInput.value,
+          dedupeUrls: dedupe.checked,
+          flattenGroups: flatten.checked,
+          label: 'Merge collections',
+        });
+        activeCollection = null;
+        close();
+        toast('تم ضم المجموعات في مجموعة واحدة');
+      } finally {
+        apply.disabled = false;
+      }
+    }),
+    { className: 'primary' },
+  );
+  const { close } = modal(
+    'ضم المجموعات في مجموعة واحدة',
+    el(
+      'div',
+      {},
+      el('label', { class: 'field' }, el('span', {}, 'اسم المجموعة الجديدة'), nameInput),
+      el('label', { class: 'check-label' }, dedupe, 'إزالة الروابط المكررة'),
+      el('label', { class: 'check-label' }, flatten, 'فك المجموعات الفرعية لتسهيل إعادة التوزيع'),
+      el('label', { class: 'check-label' }, allSpaces, 'تضمين المجموعات من جميع المساحات'),
+      summary,
+    ),
+    [button('إلغاء', () => close()), apply],
+  );
+  nameInput.focus();
+  nameInput.select();
 }
 function confirmRemoveWorkspace(space) {
   const collections = data.state.collections.filter((c) => c.spaceId === space.id);
   const tabs = collections.reduce((n, c) => n + c.links.length, 0);
   const revision = data.state.revision;
   const status = el('p', { role: 'alert', class: 'hint' });
-  const cancel = button('Cancel', () => close());
+  const cancel = button('إلغاء', () => close());
   const remove = button(
-    'Remove workspace',
+    'حذف المساحة',
     async () => {
       remove.disabled = true;
       try {
@@ -1114,21 +1319,21 @@ function confirmRemoveWorkspace(space) {
     { className: 'danger' },
   );
   const { close } = modal(
-    'Remove workspace?',
+    'حذف المساحة؟',
     el(
       'div',
       {},
       el(
         'p',
         {},
-        `Remove “${space.name}” and its ${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}, ${tabs} saved ${tabs === 1 ? 'tab' : 'tabs'}, and notes?`,
+        `حذف "${space.name}" مع ${collections.length} مجموعة و${tabs} رابطاً وملاحظاتها؟`,
       ),
       el(
         'p',
         { class: 'hint' },
         data.state.spaces.length === 1
-          ? 'A new empty space will replace it. Open tabs stay open.'
-          : 'Open tabs stay open',
+          ? 'سيتم إنشاء مساحة فارغة بديلة. التبويبات المفتوحة تبقى مفتوحة.'
+          : 'التبويبات المفتوحة تبقى مفتوحة.',
       ),
       status,
     ),
@@ -1168,13 +1373,13 @@ function renderSpaces() {
             )
           : button(s.name, () => openSpace(s.id)),
         button(
-          'Workspace options for ' + s.name,
+          'خيارات المساحة: ' + s.name,
           (event) =>
             menu(
               s.name,
               [
                 [
-                  'Rename workspace',
+                  'إعادة تسمية المساحة',
                   () => {
                     openSpace(s.id);
                     beginName('space:' + s.id);
@@ -1182,17 +1387,20 @@ function renderSpaces() {
                   'rename',
                 ],
                 [
-                  'Add collection',
+                  'إضافة مجموعة',
                   () => {
                     openSpace(s.id);
                     return createCollection();
                   },
                   'plus',
                 ],
+                ...(collectionsInSpace(s.id).length >= 2
+                  ? [['ضم المجموعات في مجموعة واحدة', () => mergeCollectionsDialog(s.id), 'group']]
+                  : []),
                 null,
-                ...(spaces.indexOf(s) > 0 ? [['Move left', () => reorderSpace(s.id, spaces[spaces.indexOf(s)-1].id)]] : []),
-                ...(spaces.indexOf(s) < spaces.length-1 ? [['Move right', () => reorderSpace(s.id, spaces[spaces.indexOf(s)+2]?.id)]] : []),
-                ['Remove workspace', () => confirmRemoveWorkspace(s), 'close'],
+                ...(spaces.indexOf(s) > 0 ? [['تحريك لليمين', () => reorderSpace(s.id, spaces[spaces.indexOf(s)-1].id)]] : []),
+                ...(spaces.indexOf(s) < spaces.length-1 ? [['تحريك لليسار', () => reorderSpace(s.id, spaces[spaces.indexOf(s)+2]?.id)]] : []),
+                ['حذف المساحة', () => confirmRemoveWorkspace(s), 'close'],
               ],
               { anchor: event.currentTarget },
             ),
@@ -1201,7 +1409,7 @@ function renderSpaces() {
       ),
     ),
     button(
-      'Add space',
+      'إضافة مساحة',
       act(async () => {
         await change('edit', { kind: 'create-space' });
         openSpace(data.state.spaces.at(-1).id);
@@ -1278,12 +1486,14 @@ function renderBoardContent(reuseCards = false) {
     ? 'detail'
     : data.state.settings.view === 'list'
       ? 'list-view'
-      : '';
+      : data.state.settings.view === 'smart'
+        ? 'smart-view'
+        : '';
   $('#breadcrumbs').replaceChildren(
     ...[
       detail
         ? button(
-            'All collections',
+            'جميع المجموعات',
             () => {
               activeCollection = null;
               renderBoard();
@@ -1293,7 +1503,7 @@ function renderBoardContent(reuseCards = false) {
         : el(
             'span',
             {},
-            `${data.state.collections.filter((c) => c.spaceId === activeSpace).length} collections`,
+            `${data.state.collections.filter((c) => c.spaceId === activeSpace).length} مجموعات`,
           ),
       detail ? el('span', {}, findCollection().name) : null,
     ].filter(Boolean),
@@ -1301,25 +1511,30 @@ function renderBoardContent(reuseCards = false) {
   $('#view-tools').replaceChildren(
     ...(detail
       ? [
-          button('Open all', () => actions.resume(findCollection())),
-          button('Open in new window', () => actions.resume(findCollection(), { target: 'new' })),
+          button('فتح الكل', () => actions.resume(findCollection())),
+          button('فتح في نافذة جديدة', () => actions.resume(findCollection(), { target: 'new' })),
           button(
-            'Switch to collection',
+            'التبديل إلى المجموعة',
             act(() => actions.swap(findCollection())),
             { disabled: data.sessionState?.active?.[win]?.collectionId === activeCollection },
           ),
         ]
-      : ['board', 'list'].map((v) =>
-          button(
-            v === 'board' ? 'Board view' : 'List view',
-            act(() => change('settings', { settings: { view: v } })),
-            {
-              glyph: v === 'board' ? 'grid' : 'list',
-              quiet: true,
-              className: data.state.settings.view === v ? 'view-active' : '',
-            },
+      : [
+          ...(collectionsInSpace(activeSpace).length >= 2
+            ? [button('ضم المجموعات', () => mergeCollectionsDialog(activeSpace), { glyph: 'group', title: 'ضم جميع المجموعات في مجموعة واحدة لإعادة توزيعها حسب الاختصاص' })]
+            : []),
+          ...['board', 'smart', 'list'].map((v) =>
+            button(
+              v === 'board' ? 'الوضع الافتراضي' : v === 'smart' ? 'الوضع الذكي' : 'عرض قائمة',
+              act(() => change('settings', { settings: { view: v } })),
+              {
+                glyph: v === 'board' ? 'grid' : v === 'smart' ? 'sparkles' : 'list',
+                quiet: true,
+                className: data.state.settings.view === v ? 'view-active' : '',
+              },
+            ),
           ),
-        )),
+        ]),
   );
   const matchingCollections = orderedCollections(data.state.collections)
     .filter(c => query ? matchesCollection(c, query) : c.spaceId === activeSpace);
@@ -1327,8 +1542,8 @@ function renderBoardContent(reuseCards = false) {
   if (query) {
     const resultCount = matchingCollections.reduce((count, c) => count + countCollectionMatches(c, query), 0);
     $('#breadcrumbs').replaceChildren(
-      el('span', {role:'status'}, `${resultCount} ${resultCount === 1 ? 'result' : 'results'} across all spaces`),
-      button('Clear search', () => {
+      el('span', {role:'status'}, `${resultCount} نتيجة في جميع المساحات`),
+      button('مسح البحث', () => {
         $('#tab-search').value = '';
         $('#tab-search').dispatchEvent(new Event('input'));
         $('#tab-search').focus({preventScroll:true});
@@ -1337,7 +1552,7 @@ function renderBoardContent(reuseCards = false) {
   }
   if (!collections.length && query) {
     boardCards.clear();
-    board.replaceChildren(el('p', {class:'hint'}, 'No matching collections'));
+    board.replaceChildren(el('p', {class:'hint'}, 'لا توجد مجموعات مطابقة'));
     board.ondragover = board.ondrop = null;
     restoreFocus();
     return;
@@ -1371,7 +1586,7 @@ function renderBoardContent(reuseCards = false) {
     nodes.push(reuseCards && board.querySelector(':scope > .add-collection') || newCollectionDropTarget());
   if (!detail && matchingCollections.length > collectionLimit)
     nodes.push(
-      button('Show more collections', () => {
+      button('عرض المزيد من المجموعات', () => {
         collectionLimit += 60;
         renderBoard();
       }),
@@ -1463,7 +1678,7 @@ function dragPayload(e) {
 }
 
 function newCollectionDropTarget() {
-  const target=button('New collection', act(createCollection), {glyph:'plus',className:'add-collection'});
+  const target=button('مجموعة جديدة', act(createCollection), {glyph:'plus',className:'add-collection'});
   target.ondragover=e=>{if(!draggingPayload)return;dragFeedback(e);target.classList.add('drag-over');};
   target.ondragleave=e=>{if(!target.contains(e.relatedTarget))target.classList.remove('drag-over');};
   target.ondrop=act(async e=>{
@@ -1484,12 +1699,12 @@ function renderCurrentCollection() {
   host.replaceChildren();
   if(c) {
     host.style.setProperty('--current-color',colorHex(c.color));
-    const label=button(c.name,()=>{activeSpace=c.spaceId;activeCollection=c.id;renderBoard();}, {className:'current-collection-name', title:'Current collection: '+c.name});
+    const label=button(c.name,()=>{activeSpace=c.spaceId;activeCollection=c.id;renderBoard();}, {className:'current-collection-name', title:'المجموعة الحالية: '+c.name});
     label.prepend(el('span',{class:'current-colour','aria-hidden':'true'}));
     const updating = active.tracking !== false && c.autoUpdate !== false;
     const toggle = el('input', { type: 'checkbox', role: 'switch', checked: updating,
-      'aria-label': 'Auto-update current collection',
-      title: updating ? 'Pause auto-update: keep the saved collection unchanged' : 'Resume auto-update: save this window’s current tabs and follow changes',
+      'aria-label': 'تحديث تلقائي للمجموعة الحالية',
+      title: updating ? 'إيقاف التحديث التلقائي: الإبقاء على المجموعة المحفوظة دون تغيير' : 'استئناف التحديث التلقائي: حفظ تبويبات هذه النافذة ومتابعة التغييرات',
     });
     toggle.onchange = act(async () => {
       toggle.disabled = true;
@@ -1497,12 +1712,18 @@ function renderCurrentCollection() {
       catch (error) { toggle.checked = updating; throw error; }
       finally { toggle.disabled = false; }
     });
-    const autoUpdate = el('label', { class: 'current-auto-update' }, 'Auto-update', toggle,
-      el('small', { class: 'auto-update-state' }, updating ? 'On' : 'Paused'));
-    host.append(label, autoUpdate,button('Close current collection',act(()=>actions.closeCollection(c)),{glyph:'close',className:'close-current'}));
+    const autoUpdate = el('label', { class: 'current-auto-update' }, 'تحديث تلقائي', toggle,
+      el('small', { class: 'auto-update-state' }, updating ? 'مفعّل' : 'متوقف'));
+    host.append(label, autoUpdate,button('إغلاق المجموعة الحالية',act(()=>actions.closeCollection(c)),{glyph:'close',className:'close-current'}));
   } else {
     host.style.removeProperty('--current-color');
-    host.append(button('Close all currently open tabs',act(()=>actions.closeWindow()),{className:'close-all-tabs',title:'Close all unpinned tabs in this window. Pinned tabs stay open.',disabled:!data.tabs.some(t=>t.windowId===win&&!t.pinned)}));
+    const closeAllBtn = button('إغلاق جميع التبويبات المفتوحة', act(() => actions.closeWindow()), {
+      className: 'close-all-tabs icon-only-btn',
+      title: 'إغلاق جميع التبويبات المفتوحة غير المثبتة في هذه النافذة',
+      disabled: !data.tabs.some((t) => t.windowId === win && !t.pinned),
+    });
+    closeAllBtn.replaceChildren(icon('close'));
+    host.append(closeAllBtn);
   }
   updatePageIdentity(document,c);
   currentCollectionKey=key;
@@ -1618,16 +1839,16 @@ function collectionCard(c) {
   );
   const currentSession = data.sessionState?.active?.[win]?.collectionId === c.id;
   card.append(el('div', {class:'collection-meta'},
-    query ? el('span', {class:'collection-space'}, data.state.spaces.find(s => s.id === c.spaceId)?.name || 'My space') : null,
-    c.pinned ? el('span', {class:'collection-pinned'}, icon('pin'), 'Pinned') : null,
+    query ? el('span', {class:'collection-space'}, data.state.spaces.find(s => s.id === c.spaceId)?.name || 'مساحتي') : null,
+    c.pinned ? el('span', {class:'collection-pinned'}, icon('pin'), 'مثبّتة') : null,
 
-    currentSession ? el('span', {class:'collection-current-label'}, 'Current') : null));
+    currentSession ? el('span', {class:'collection-current-label'}, 'الحالية') : null));
   card.classList.toggle('current-collection-card', currentSession);
   card.querySelector('.collection-head').title=c.name+' · '+collectionAge(c);
   card.append(el('div', {class:'collection-primary-actions'},
-    button('Open', act(() => actions.resume(c)), {glyph:'external', title:'Open fresh tabs; keep saved collection unchanged', disabled:!c.links.length}),
-    button('Switch', act(() => actions.swap(c)), {glyph:'arrow', className:'collection-switch', 'aria-label':'Switch to collection', disabled:currentSession, title:currentSession?'This collection is already current':'Make this collection current in this window; choose whether to save the current tabs'})));
-  card.querySelector('.collection-switch').setAttribute('aria-label','Switch to collection');
+    button('فتح', act(() => actions.resume(c)), {glyph:'external', title:'فتح تبويبات جديدة مع إبقاء المجموعة المحفوظة كما هي', disabled:!c.links.length}),
+    button('تبديل', act(() => actions.swap(c)), {glyph:'arrow', className:'collection-switch', 'aria-label':'التبديل إلى هذه المجموعة', disabled:currentSession, title:currentSession?'هذه المجموعة نشطة حالياً':'جعل هذه المجموعة هي النشطة في هذه النافذة'})));
+  card.querySelector('.collection-switch').setAttribute('aria-label','التبديل إلى هذه المجموعة');
   const header = card.querySelector('.collection-head');
   // A draggable ancestor steals mouse text selection from its rename field.
   header.draggable = !activeCollection && !query && editingName !== c.id + ':name';
@@ -1674,7 +1895,7 @@ function collectionCard(c) {
     group, links: matchingLinks(c.links.filter(l => l.groupId === group.id), group),
     collapsed: group.collapsed && !query,
   })).filter(section => !query || matchesCollection || matchesPage({ title: section.group.name }, query) || section.links.length);
-  const baseLimit = expanded ? 80 : 8;
+  const baseLimit = expanded ? 80 : data.state.settings.view === 'smart' ? 16 : 8;
   const previewKey = `${c.id}:${expanded ? 'detail' : 'card'}:${query}`;
   const limit = linkLimits.get(previewKey) || baseLimit;
   const preview = collectionPreview(ungrouped, sections, limit, c.itemOrder);
@@ -1859,13 +2080,13 @@ function collectionCard(c) {
     el(
       'div',
       { class: 'collection-footer' },
-      button('Add link', () => editLink(c)),
+      button('إضافة رابط', () => editLink(c)),
       button(
-        'Add group',
+        'إضافة مجموعة فرعية',
         act(() => createGroup(c)),
       ),
       !c.note && !noteDrafts.has(c.id)
-        ? button('Add note', () => {
+        ? button('إضافة ملاحظة', () => {
             noteDrafts.set(c.id, '');
             renderBoard();
             $(`[data-collection-id="${c.id}"] .collection-note`)?.focus();
@@ -2134,14 +2355,14 @@ function collectionMenu(c, trigger) {
       }),
     ),
   );
-  const custom = el('input', {type:'color', value:colorHex(c.color), 'aria-label':'Custom collection colour', onchange:act(e => applyColour(e.target.value))});
-  const hex = el('input', {value:colorHex(c.color), maxLength:7, pattern:'#[0-9a-fA-F]{6}', 'aria-label':'Hex colour', onchange:act(e => { if(!/^#[0-9a-f]{6}$/i.test(e.target.value)) throw Error('Enter a hex colour, such as #3498db'); return applyColour(e.target.value); })});
-  colors.append(el('label', {class:'custom-colour'}, 'Custom', custom, hex));
+  const custom = el('input', {type:'color', value:colorHex(c.color), 'aria-label':'لون مخصص للمجموعة', onchange:act(e => applyColour(e.target.value))});
+  const hex = el('input', {value:colorHex(c.color), maxLength:7, pattern:'#[0-9a-fA-F]{6}', 'aria-label':'لون Hex', onchange:act(e => { if(!/^#[0-9a-f]{6}$/i.test(e.target.value)) throw Error('أدخل رمز لون سداسي مثل #3498db'); return applyColour(e.target.value); })});
+  colors.append(el('label', {class:'custom-colour'}, 'مخصص', custom, hex));
   const choices = [
-    ['Open in new window',()=>actions.resume(c,{target:'new'}),'external',!c.links.length],
-    ['Version history', () => actions.versions(c), 'history'],
+    ['فتح في نافذة جديدة',()=>actions.resume(c,{target:'new'}),'external',!c.links.length],
+    ['سجل الإصدارات', () => actions.versions(c), 'history'],
     [
-      c.pinned ? 'Unpin collection' : 'Pin collection',
+      c.pinned ? 'إلغاء تثبيت المجموعة' : 'تثبيت المجموعة',
       () =>
         change('edit', {
           kind: 'collection',
@@ -2153,10 +2374,10 @@ function collectionMenu(c, trigger) {
     ],
     null,
     [
-      'Move to space',
+      'نقل إلى مساحة',
       () =>
         menu(
-          'Move to space',
+          'نقل إلى مساحة',
           data.state.spaces
             .filter((x) => x.id !== c.spaceId)
             .map((x) => [
@@ -2168,16 +2389,17 @@ function collectionMenu(c, trigger) {
       'arrow',
     ],
     null,
-    ['Group & sort', () => actions.groupCollection(c), 'group', !c.links.length],
-    ['Organise collection with AI', () => actions.ai(c), 'sparkles', !c.links.length],
-    ['Export', () => actions.export(c, trigger), 'tray'],
+    ['تجميع وفرز', () => actions.groupCollection(c), 'group', !c.links.length],
+    ['تنظيم المجموعة بالذكاء الاصطناعي', () => actions.ai(c), 'sparkles', !c.links.length],
+    ['تصدير', () => actions.export(c, trigger), 'tray'],
+    ['مشاركة المجموعة', () => shareCollectionDialog(c), 'external'],
     [
-      'Duplicate collection',
+      'تكرار المجموعة',
       () => change('edit', { kind: 'duplicate-collection', collectionId: c.id }),
       'copy',
     ],
     [
-      'Delete collection',
+      'حذف المجموعة',
       () =>
         change('edit', {
           kind: 'delete-collection',
@@ -2187,27 +2409,51 @@ function collectionMenu(c, trigger) {
       'close',
     ],
   ];
-  menu('Collection actions', choices, { anchor: trigger, prefix: colors });
+  menu('إجراءات المجموعة', choices, { anchor: trigger, prefix: colors });
 }
 function groupMenu(c, g, trigger) {
   menu(
-    'Group actions',
+    'إجراءات المجموعة الفرعية',
     [
       [
-        'Open all',
+        'فتح الكل',
         () =>
           actions.resume(c, {
             linkIds: c.links.filter((l) => l.groupId === g.id).map((l) => l.id),
           }),
         'external',
       ],
+      ...(data.state.spaces.some((x) => x.id !== c.spaceId)
+        ? [[
+            'نقل إلى مساحة أخرى',
+            () =>
+              menu(
+                'نقل إلى مساحة',
+                data.state.spaces
+                  .filter((x) => x.id !== c.spaceId)
+                  .map((x) => [
+                    x.name,
+                    () =>
+                      change('edit', {
+                        kind: 'move-group-to-space',
+                        collectionId: c.id,
+                        groupId: g.id,
+                        spaceId: x.id,
+                        label: 'Move group to space',
+                      }),
+                  ]),
+                { anchor: trigger },
+              ),
+            'arrow',
+          ]]
+        : []),
       [
-        'Ungroup',
+        'فك التجميع',
         () => change('edit', { kind: 'delete-group', collectionId: c.id, groupId: g.id }),
         'ungroup',
       ],
       [
-        'Remove group and links',
+        'حذف المجموعة والروابط',
         () =>
           change('edit', {
             kind: c.links.some((l) => l.groupId === g.id) ? 'delete-links' : 'delete-group',
@@ -2227,10 +2473,18 @@ function linkMenu(c, l, trigger) {
     'Link actions',
     [
       [
-        'Open in new tab',
-        () => rpc('open-link', { collectionId: c.id, linkId: l.id, windowId: win }),
+        /^file:/i.test(l.url) ? 'فتح في مستكشف الملفات' : 'Open in new tab',
+        () => rpc('open-link', {
+          collectionId: c.id,
+          linkId: l.id,
+          windowId: win,
+          newTab: !/^file:/i.test(l.url),
+        }),
         'external',
       ],
+      ...(/^https?:/i.test(l.url)
+        ? [['عرض النسخة النصية', () => readerDialog(l.url), 'note']]
+        : []),
       ['Edit link', () => editLink(c, l, trigger), 'rename'],
       [
         'Select',
@@ -2257,7 +2511,13 @@ function linkMenu(c, l, trigger) {
 }
 function editLink(c, l, trigger) {
   const title = el('input', { value: l?.title || '', maxLength: 500 }),
-    url = el('input', { value: l?.url || '', type: 'url', required: true }),
+    url = el('input', {
+      value: l?.url || '',
+      type: 'text',
+      required: true,
+      placeholder: 'https://… أو C:\\Users\\…',
+      spellcheck: 'false',
+    }),
     note = el('textarea', { value: l?.note || '', maxLength: 10000 }),
     group = el(
       'select',
@@ -2265,17 +2525,54 @@ function editLink(c, l, trigger) {
       el('option', { value: '' }, 'No group'),
       c.groups.map((g) => el('option', { value: g.id, selected: g.id === l?.groupId }, g.name)),
     );
+  const filename = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+  const pick = (type) =>
+    act(async () => {
+      const picked = await rpc('explorer-pick', { type });
+      if (!picked?.path) return;
+      url.value = localPathToFileURL(picked.path) || picked.path;
+      if (!title.value.trim()) title.value = filename(picked.path);
+    });
+  const localHint = el(
+    'p',
+    { class: 'hint' },
+    'يمكنك لصق مسار محلي مثل C:\\Users\\Name أو اختيار مجلد/ملف من جهازك.',
+  );
+  const setupHint = el('p', { class: 'hint', hidden: true });
+  rpc('explorer-status')
+    .then((status) => {
+      if (status?.installed) return;
+      setupHint.hidden = false;
+      setupHint.textContent =
+        'لفتح المسارات في مستكشف الملفات ثبّت المساعد مرة واحدة: powershell -ExecutionPolicy Bypass -File scripts\\install-explorer-host.ps1 -ExtensionId ' +
+        chrome.runtime.id;
+    })
+    .catch(() => {});
   const actions = [
     button(
       'Save',
       act(async () => {
-        if (!url.reportValidity()) return;
+        const value = url.value.trim();
+        if (!value) {
+          url.reportValidity();
+          return;
+        }
+        if (
+          !/^https?:\/\//i.test(value) &&
+          !/^file:\/\//i.test(value) &&
+          !/^[A-Za-z]:[\\/]/.test(value) &&
+          !/^\\\\/.test(value)
+        ) {
+          toast('أدخل رابط ويب أو مساراً محلياً صالحاً', { error: true });
+          url.focus();
+          return;
+        }
         await change('edit', {
           kind: l ? 'link' : 'add-link',
           collectionId: c.id,
           linkId: l?.id,
           title: title.value,
-          url: url.value,
+          url: value,
           note: note.value,
           groupId: group.value || null,
         });
@@ -2301,7 +2598,18 @@ function editLink(c, l, trigger) {
       'div',
       {},
       field('Title', title),
-      field('URL', url),
+      field(
+        'الرابط أو المسار',
+        el(
+          'div',
+          { class: 'link-url-row' },
+          url,
+          button('مجلد', pick('folder')),
+          button('ملف', pick('file')),
+        ),
+      ),
+      localHint,
+      setupHint,
       field('Group', group),
       field('Note', note),
     ),
@@ -2309,6 +2617,558 @@ function editLink(c, l, trigger) {
     { anchor: trigger },
   );
 }
+function healthStat(label, value) {
+  return el('div', { class: 'health-stat' }, el('strong', {}, String(value)), el('span', {}, label));
+}
+
+function libraryHealthDialog() {
+  const health = libraryHealth(data.state.collections);
+  const options = { duplicateLinks: true, emptyGroups: true, emptyCollections: false };
+  const check = (label, key, hint) =>
+    el(
+      'label',
+      { class: 'check-label' },
+      el('input', {
+        type: 'checkbox',
+        checked: options[key],
+        onchange: (event) => {
+          options[key] = event.target.checked;
+        },
+      }),
+      el('span', {}, label, hint ? el('small', { class: 'hint' }, hint) : null),
+    );
+  const body = el(
+    'div',
+    {},
+    el(
+      'p',
+      { class: 'hint' },
+      `${health.collections} مجموعة · ${health.links} رابط · ${health.issues} ملاحظة`,
+    ),
+    el(
+      'div',
+      { class: 'health-stats' },
+      healthStat('روابط مكررة', health.duplicates.length),
+      healthStat('مجموعات فارغة', health.emptyCollections.length),
+      healthStat('مجموعات فرعية فارغة', health.emptyGroups.length),
+      healthStat('قديمة (>90 يوماً)', health.stale.length),
+      healthStat('مسارات محلية', health.local),
+    ),
+    el(
+      'div',
+      { class: 'health-options' },
+      check('إزالة الروابط المكررة داخل كل مجموعة', 'duplicateLinks'),
+      check('إزالة المجموعات الفرعية الفارغة', 'emptyGroups'),
+      check('إزالة المجموعات الفارغة', 'emptyCollections', 'يمكن التراجع من سجل الاستعادة'),
+    ),
+  );
+  const clean = button(
+    'تنظيف المحدد',
+    act(async () => {
+      await change('edit', {
+        kind: 'health-clean',
+        ...options,
+        label: 'Library health cleanup',
+      });
+      close();
+      toast('تم تنظيف المكتبة');
+    }),
+    { className: 'primary' },
+  );
+  const { close } = modal('صحة المكتبة', body, [button('إغلاق', () => close()), clean]);
+}
+
+function timeMachineDialog() {
+  const rows = (data.timeline || []).filter((row) => row?.snapshot && row.collectionId);
+  const body = el('div', { class: 'timeline-list' });
+  if (!rows.length) body.append(el('p', { class: 'hint' }, 'لا توجد نسخ محفوظة بعد.'));
+  const groups = new Map();
+  for (const row of rows) {
+    const day = new Date(row.at).toLocaleDateString('ar');
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(row);
+  }
+  for (const [day, entries] of groups) {
+    body.append(el('h3', { class: 'timeline-day' }, day));
+    for (const row of entries) {
+      body.append(
+        el(
+          'div',
+          { class: 'timeline-row' },
+          el(
+            'div',
+            { class: 'timeline-copy' },
+            el('strong', {}, row.name || row.snapshot.name || 'مجموعة'),
+            el(
+              'small',
+              {},
+              `${row.reason || 'نسخة'} · ${new Date(row.at).toLocaleTimeString('ar')} · ${(row.snapshot.links || []).length} رابط`,
+            ),
+          ),
+          button(
+            'استعادة',
+            act(async () => {
+              await change('collection-version-restore', {
+                collectionId: row.collectionId,
+                id: row.id,
+                windowId: win,
+              });
+              close();
+              toast('تمت استعادة النسخة');
+            }),
+            { className: 'primary' },
+          ),
+        ),
+      );
+    }
+  }
+  const { close } = modal('الخط الزمني', body);
+}
+
+function libraryAskDialog() {
+  const input = el('input', {
+    type: 'search',
+    placeholder: 'مثال: ما أفضل مقالة حفظتها عن العقارات؟',
+    'aria-label': 'سؤال لمكتبتك',
+  });
+  const answer = el('div', { class: 'ask-answer' });
+  const status = el('p', { class: 'hint' });
+  const ask = button(
+    'اسأل',
+    act(async () => {
+      const query = input.value.trim();
+      if (!query) return toast('اكتب سؤالاً أولاً', { error: true });
+      ask.disabled = true;
+      status.textContent = 'جاري البحث في مكتبتك…';
+      answer.replaceChildren();
+      try {
+        const result = await rpc('library-ask', {
+          query,
+          requestId: crypto.randomUUID(),
+        });
+        status.textContent = '';
+        answer.append(el('p', { class: 'ask-text' }, result.answer || 'لا توجد إجابة.'));
+        if (result.links?.length) {
+          answer.append(el('h3', {}, 'المصادر'));
+          for (const link of result.links)
+            answer.append(
+              button(
+                link.title,
+                act(() =>
+                  rpc('open-link', {
+                    collectionId: link.collectionId,
+                    linkId: link.id,
+                    windowId: win,
+                  }),
+                ),
+                { className: 'ask-source' },
+              ),
+            );
+        }
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        ask.disabled = false;
+      }
+    }),
+    { className: 'primary' },
+  );
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      ask.click();
+    }
+  };
+  const body = el(
+    'div',
+    { class: 'ask-body' },
+    input,
+    el('div', { class: 'ask-actions' }, ask, status),
+    answer,
+  );
+  const { close } = modal('اسأل مكتبتك', body, [button('إغلاق', () => close())]);
+  input.focus();
+}
+
+async function readerDialog(url) {
+  try {
+    const row = await rpc('reader-get', { url });
+    const body = el(
+      'div',
+      { class: 'reader-body' },
+      el(
+        'p',
+        { class: 'hint' },
+        `${row.title || ''} · ${row.text.length.toLocaleString()} حرف`,
+      ),
+      row.selection
+        ? el('blockquote', { class: 'reader-selection' }, row.selection)
+        : null,
+      el('pre', { class: 'reader-text' }, row.text),
+    );
+    modal('النسخة النصية', body);
+  } catch (error) {
+    toast(error.message, { error: true });
+  }
+}
+
+function shareCollectionDialog(c) {
+  const share = encodeShare(
+    c,
+    data.state.spaces.find((space) => space.id === c.spaceId)?.name || '',
+  );
+  const area = el('textarea', { class: 'share-text', readonly: true, rows: 6 });
+  area.value = share;
+  const copy = button(
+    'نسخ المشاركة',
+    act(async () => {
+      try {
+        await navigator.clipboard.writeText(share);
+      } catch {
+        area.select();
+        document.execCommand('copy');
+      }
+      toast('تم نسخ المشاركة');
+    }),
+    { className: 'primary' },
+  );
+  const body = el(
+    'div',
+    { class: 'share-body' },
+    el(
+      'p',
+      { class: 'hint' },
+      'أرسل هذا النص إلى من تريد. يستورده من: مركز الأوامر → استيراد مجموعة مشتركة.',
+    ),
+    area,
+    copy,
+  );
+  modal('مشاركة المجموعة', body);
+}
+
+function importSharedDialog(initial = '') {
+  const area = el('textarea', {
+    class: 'share-text',
+    rows: 6,
+    placeholder: 'الصق نص المشاركة هنا…',
+  });
+  area.value = initial;
+  const status = el('p', { class: 'hint' });
+  const run = button(
+    'استيراد',
+    act(async () => {
+      try {
+        const { collection, spaceName } = decodeShare(area.value);
+        await change('edit', {
+          kind: 'import-shared-collection',
+          collection,
+          spaceName,
+          label: 'Import shared collection',
+        });
+        close();
+        toast('تم استيراد المجموعة المشتركة');
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }),
+    { className: 'primary' },
+  );
+  const body = el('div', { class: 'share-body' }, area, status);
+  const { close } = modal('استيراد مجموعة مشتركة', body, [
+    button('إغلاق', () => close()),
+    run,
+  ]);
+  area.focus();
+}
+
+function externalSaveDialog(url, title) {
+  if (!safeURL(url)) {
+    toast('الرابط غير مدعوم', { error: true });
+    return;
+  }
+  const collections = orderedCollections(data.state.collections);
+  const titleInput = el('input', { value: title || url, maxLength: 500 });
+  const select = el(
+    'select',
+    {},
+    collections.map((collection) =>
+      el('option', { value: collection.id }, collection.name),
+    ),
+  );
+  const newName = el('input', { placeholder: 'اسم مجموعة جديدة (اختياري)' });
+  const save = button(
+    'حفظ',
+    act(async () => {
+      await change('edit', {
+        kind: 'quick-save-link',
+        url,
+        title: titleInput.value,
+        spaceId: activeSpace,
+        collectionId: select.value || '',
+        newCollectionName: newName.value,
+        label: 'Save external link',
+      });
+      close();
+      toast('تم حفظ الرابط');
+    }),
+    { className: 'primary' },
+  );
+  const body = el(
+    'div',
+    {},
+    field('العنوان', titleInput),
+    collections.length ? field('المجموعة', select) : null,
+    field('أو مجموعة جديدة', newName),
+  );
+  const { close } = modal('حفظ رابط من خارج المتصفح', body, [
+    button('إلغاء', () => close()),
+    save,
+  ]);
+  titleInput.focus();
+}
+
+function localPathDialog(path) {
+  const url = localPathToFileURL(path);
+  if (!url) {
+    toast('مسار غير صالح', { error: true });
+    return;
+  }
+  const filename = path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+  const collections = orderedCollections(data.state.collections);
+  const titleInput = el('input', { value: filename, maxLength: 500 });
+  const select = el(
+    'select',
+    {},
+    collections.map((collection) =>
+      el('option', { value: collection.id }, collection.name),
+    ),
+  );
+  const newName = el('input', {
+    placeholder: 'اسم مجموعة جديدة (اختياري)',
+    value: 'مسارات محلية',
+  });
+  const save = button(
+    'حفظ',
+    act(async () => {
+      const title = titleInput.value;
+      if (select.value) {
+        await change('edit', {
+          kind: 'add-link',
+          collectionId: select.value,
+          url,
+          title,
+          note: '',
+          groupId: null,
+          label: 'Save local path',
+        });
+      } else {
+        await change('edit', {
+          kind: 'quick-save-local',
+          path,
+          title,
+          spaceId: activeSpace,
+          collectionId: '',
+          newCollectionName: newName.value,
+          label: 'Save local path',
+        });
+      }
+      close();
+      toast('تم حفظ المسار');
+    }),
+    { className: 'primary' },
+  );
+  const body = el(
+    'div',
+    {},
+    el('p', { class: 'hint' }, path),
+    field('العنوان', titleInput),
+    collections.length ? field('المجموعة', select) : null,
+    field('أو مجموعة جديدة', newName),
+  );
+  const { close } = modal('إضافة مسار محلي', body, [
+    button('إلغاء', () => close()),
+    save,
+  ]);
+  titleInput.focus();
+}
+
+function commandCenterDialog() {
+  const existing = document.querySelector('.command-dialog');
+  if (existing) {
+    existing.querySelector('input')?.focus();
+    return;
+  }
+  const input = el('input', {
+    class: 'command-input',
+    type: 'search',
+    placeholder: 'اكتب أمراً أو ابحث في المكتبة والتبويبات…',
+    'aria-label': 'مركز الأوامر',
+    autocomplete: 'off',
+  });
+  const results = el('div', { class: 'command-results', role: 'listbox' });
+  const commands = [
+    { title: 'مجموعة جديدة', hint: 'إنشاء مجموعة فارغة', run: () => act(createCollection)() },
+    { title: 'صحة المكتبة', hint: 'فحص المكرر والفارغ والقديم', run: () => libraryHealthDialog() },
+    { title: 'اسأل مكتبتك', hint: 'إجابة من روابطك المحفوظة', run: () => libraryAskDialog() },
+    { title: 'الخط الزمني', hint: 'استعادة نسخة محفوظة', run: () => timeMachineDialog() },
+    { title: 'حفظ النافذة كمجموعة', hint: 'حفظ وإغلاق التبويبات', run: () => actions.stash({}) },
+    {
+      title: 'تخفيف التبويبات الزائدة',
+      hint: 'حفظ الأقدم وإغلاقها',
+      run: () =>
+        act(async () => {
+          const budget = Number(data.state.settings.tabBudget) || 0;
+          if (!budget)
+            return toast('حدّد ميزانية التبويبات من الإعدادات أولاً', { error: true });
+          const ids = tabBudgetExcess(
+            (data.tabs || []).filter((tab) => tab.windowId === win),
+            budget,
+          );
+          if (!ids.length) return toast('لا توجد تبويبات زائدة');
+          await change('save', {
+            tabIds: ids,
+            windowId: win,
+            close: true,
+            minimal: true,
+          });
+          toast(`تم حفظ ${ids.length} تبويب وإغلاقه`);
+        })(),
+    },
+    { title: 'إغلاق التبويبات المفتوحة', hint: 'إبقاء المثبتة', run: () => act(() => actions.closeWindow())() },
+    { title: 'الإعدادات', hint: 'تفضيلات LeoTabs', run: () => actions.settings() },
+    { title: 'الاستعادة', hint: 'سجل العمليات والنسخ', run: () => actions.recovery() },
+    { title: 'استيراد', hint: 'استيراد مكتبة', run: () => actions.import() },
+    { title: 'استيراد مجموعة مشتركة', hint: 'الصق نص مشاركة', run: () => importSharedDialog() },
+  ];
+  let items = [];
+  let active = 0;
+  const memory = buildMemoryIndex(data.state.collections || []);
+  const setActive = (index) => {
+    active = index;
+    [...results.children].forEach((node, i) => {
+      node.classList.toggle('active', i === index);
+      node.setAttribute('aria-selected', String(i === index));
+    });
+  };
+  const choose = (item) => {
+    dialog.close();
+    item.run();
+  };
+  const render = () => {
+    const query = input.value.trim();
+    const rows = [];
+    if (!query) rows.push(...commands.map((c) => ({ kind: 'أمر', ...c })));
+    else {
+      rows.push(
+        ...commands
+          .filter((c) => matchesPage({ title: c.title, note: c.hint }, query))
+          .map((c) => ({ kind: 'أمر', ...c })),
+      );
+      for (const c of (data.state.collections || [])
+        .filter((c) => matchesCollection(c, query))
+        .slice(0, 8))
+        rows.push({
+          kind: 'مجموعة',
+          title: c.name,
+          hint: `${c.links.length} رابط`,
+          run: () => {
+            activeSpace = c.spaceId;
+            activeCollection = c.id;
+            renderBoard();
+          },
+        });
+      for (const hit of searchMemory(memory, query, 10))
+        rows.push({
+          kind: 'رابط',
+          title: hit.title || hit.url,
+          hint: `${hit.collectionName} · ${domain(hit.url)}`,
+          run: () =>
+            act(() =>
+              rpc('open-link', {
+                collectionId: hit.collectionId,
+                linkId: hit.id,
+                windowId: win,
+              }),
+            )(),
+        });
+      for (const t of (data.tabs || []).filter((t) => matchesPage(t, query)).slice(0, 10))
+        rows.push({
+          kind: 'تبويب',
+          title: t.title || t.url,
+          hint: domain(t.url),
+          run: () => act(() => rpc('activate', { tabId: t.id }))(),
+        });
+    }
+    items = rows.slice(0, 30);
+    active = Math.min(active, Math.max(0, items.length - 1));
+    results.replaceChildren(
+      ...items.map((item, index) =>
+        el(
+          'button',
+          {
+            class: 'command-item' + (index === active ? ' active' : ''),
+            role: 'option',
+            'aria-selected': String(index === active),
+            onclick: () => choose(item),
+            onmouseenter: () => setActive(index),
+          },
+          el('span', { class: 'command-kind' }, item.kind),
+          el(
+            'span',
+            { class: 'command-copy' },
+            el('strong', {}, item.title),
+            item.hint ? el('small', {}, item.hint) : null,
+          ),
+        ),
+      ),
+    );
+    if (!items.length) results.replaceChildren(el('p', { class: 'hint' }, 'لا توجد نتائج'));
+  };
+  input.oninput = () => {
+    active = 0;
+    render();
+  };
+  input.onkeydown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActive(Math.min(items.length - 1, active + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive(Math.max(0, active - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (items[active]) choose(items[active]);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.close();
+    }
+  };
+  const dialog = el(
+    'dialog',
+    { class: 'command-dialog' },
+    el(
+      'div',
+      { class: 'command-head' },
+      el('h2', {}, 'مركز الأوامر'),
+      el('span', { class: 'hint' }, 'Ctrl+K'),
+    ),
+    input,
+    results,
+  );
+  document.body.append(dialog);
+  dialog.addEventListener(
+    'close',
+    () => {
+      dialog.remove();
+    },
+    { once: true },
+  );
+  dialog.showModal();
+  render();
+  input.focus();
+}
+
 function searchDialog() {
   const input = el('input', { class: 'search-input', type: 'search' }),
     scope = el('div', { class: 'search-scope' }),
@@ -2364,6 +3224,125 @@ async function initialise() {
   await refresh();
   $('#settings').replaceChildren(icon('settings'));
   $('#settings').onclick = actions.settings;
+  const commandButton = $('#command-center');
+  if (commandButton) commandButton.onclick = () => commandCenterDialog();
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      commandCenterDialog();
+    }
+  });
+  const shell = $('.app-shell');
+  const toggleSidebarBtn = $('#toggle-sidebar');
+  const applySidebarState = (collapsed) => {
+    shell?.classList.toggle('sidebar-collapsed', collapsed);
+    if (toggleSidebarBtn) {
+      toggleSidebarBtn.replaceChildren(icon('chevron'));
+      toggleSidebarBtn.classList.toggle('is-collapsed', collapsed);
+      toggleSidebarBtn.title = collapsed ? 'إظهار الشريط الجانبي' : 'طي الشريط الجانبي';
+      toggleSidebarBtn.setAttribute('aria-label', toggleSidebarBtn.title);
+      toggleSidebarBtn.setAttribute('aria-expanded', String(!collapsed));
+    }
+  };
+  applySidebarState(localStorage.getItem('leotabs-sidebar-collapsed') === '1');
+  if (toggleSidebarBtn) {
+    toggleSidebarBtn.onclick = () => {
+      const next = !shell.classList.contains('sidebar-collapsed');
+      localStorage.setItem('leotabs-sidebar-collapsed', next ? '1' : '0');
+      applySidebarState(next);
+    };
+  }
+  const topMode = $('#top-search-mode');
+  const topInput = $('#top-search-input');
+  const topGo = $('#top-search-go');
+  const SEARCH_ENGINES = {
+    google: { name: 'Google', url: 'https://www.google.com/search?q={query}' },
+    bing: { name: 'Bing', url: 'https://www.bing.com/search?q={query}' },
+    duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={query}' },
+    perplexity: { name: 'Perplexity', url: 'https://www.perplexity.ai/search?q={query}' },
+  };
+  const syncTopSearchMode = () => {
+    if (!topMode || !topInput || !topGo) return;
+    const isWeb = topMode.value === 'web';
+    topGo.hidden = !isWeb;
+    const engineKey = data?.state?.settings?.searchEngine || 'google';
+    const engineLabel = engineKey === 'custom' ? 'الموقع المخصص' : (SEARCH_ENGINES[engineKey]?.name || 'Google');
+    topInput.placeholder = isWeb
+      ? `ابحث في ${engineLabel}… (اضغط Enter)`
+      : 'ابحث في المواقع والمجموعات المحفوظة…';
+  };
+  const runWebSearch = async () => {
+    const q = topInput?.value.trim();
+    if (!q) return;
+    const s = data?.state?.settings || {};
+    const template = s.searchEngine === 'custom' && s.customSearchUrl
+      ? s.customSearchUrl
+      : (SEARCH_ENGINES[s.searchEngine]?.url || SEARCH_ENGINES.google.url);
+    const encoded = encodeURIComponent(q);
+    const target = template.includes('{query}')
+      ? template.replaceAll('{query}', encoded)
+      : template.includes('%s')
+        ? template.replaceAll('%s', encoded)
+        : template + encoded;
+    await rpc('open-url', { url: target, windowId: win });
+  };
+  if (topMode && topInput && topGo) {
+    topMode.value = localStorage.getItem('leotabs-top-search-mode') || 'saved';
+    syncTopSearchMode();
+    topMode.onchange = () => {
+      localStorage.setItem('leotabs-top-search-mode', topMode.value);
+      syncTopSearchMode();
+      if (topMode.value === 'web' && $('#tab-search').value) {
+        $('#tab-search').value = '';
+        $('#tab-search').dispatchEvent(new Event('input'));
+      } else if (topMode.value === 'saved' && topInput.value) {
+        $('#tab-search').value = topInput.value;
+        $('#tab-search').dispatchEvent(new Event('input'));
+      }
+      topInput.focus();
+    };
+    topInput.oninput = () => {
+      if (topMode.value === 'saved') {
+        $('#tab-search').value = topInput.value;
+        $('#tab-search').dispatchEvent(new Event('input'));
+      }
+    };
+    topInput.onkeydown = (e) => {
+      if (e.key === 'Enter' && topMode.value === 'web') {
+        e.preventDefault();
+        runWebSearch().catch((err) => toast(err.message, { error: true }));
+      } else if (e.key === 'Escape' && topInput.value) {
+        e.preventDefault();
+        topInput.value = '';
+        if (topMode.value === 'saved') {
+          $('#tab-search').value = '';
+          $('#tab-search').dispatchEvent(new Event('input'));
+        }
+      }
+    };
+    topGo.onclick = () => runWebSearch().catch((err) => toast(err.message, { error: true }));
+  }
+  if ($('#account')) {
+    $('#account').onclick = actions.account;
+    rpc('cloud-status').then((s) => {
+      if (s?.user?.name) $('#account').textContent = s.user.name;
+    }).catch(() => {});
+  }
+  let lastCloudCheckAt = 0;
+  const checkCloudUpdates = () => {
+    const now = Date.now();
+    if (now - lastCloudCheckAt < 5000) return;
+    lastCloudCheckAt = now;
+    rpc('cloud-sync-check')
+      .then((res) => {
+        if (res?.updated) return refresh();
+      })
+      .catch(() => {});
+  };
+  checkCloudUpdates();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkCloudUpdates();
+  });
   $('#ai-tools').hidden=true;
 
   $('#imports').onclick = actions.import;
@@ -2480,6 +3459,15 @@ async function initialise() {
   window.addEventListener('hashchange', handleNavigation);
 }
 function handleNavigation() {
+  const deepLink = parseDeepLink(location.hash);
+  if (deepLink) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (deepLink.action === 'save')
+      externalSaveDialog(deepLink.url, deepLink.title);
+    else if (deepLink.action === 'share') importSharedDialog(deepLink.text);
+    else if (deepLink.action === 'local') localPathDialog(deepLink.path);
+    return;
+  }
   if(location.hash==='#onboarding' || location.hash==='#tour') {
     onboarding.open({automatic:location.hash==='#onboarding'}).catch(e=>toast(e.message,{error:true}));
     return;

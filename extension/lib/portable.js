@@ -172,6 +172,33 @@ export function parseImport(source, filename = 'import.json') {
         });
         return dest;
       });
+    } else if (Array.isArray(data?.data?.site?.sites)) {
+      const palette = ['blue', 'mint', 'lavender', 'peach', 'teal', 'rose'];
+      collections = data.data.site.sites
+        .map((page, idx) => {
+          const dest = newCollection(`مواقع إنفنتي - صفحة ${idx + 1}`, palette[idx % palette.length]);
+          for (const item of page || []) {
+            if (Array.isArray(item.children)) {
+              const gId = uid();
+              const gLinks = [];
+              for (const child of item.children) {
+                const url = safeURL(child.target);
+                if (!url) { skipped++; continue; }
+                gLinks.push({ id: uid(), url, title: text(child.name || url), note: '', groupId: gId });
+              }
+              if (gLinks.length) {
+                dest.groups.push({ id: gId, name: text(item.name || 'مجموعة'), color: palette[(idx + dest.groups.length) % palette.length], collapsed: false });
+                dest.links.push(...gLinks);
+              }
+            } else {
+              const url = safeURL(item.target);
+              if (!url) { skipped++; continue; }
+              dest.links.push({ id: uid(), url, title: text(item.name || url), note: '', groupId: null });
+            }
+          }
+          return dest;
+        })
+        .filter((c) => c.links.length > 0);
     } else
       throw new Error(
         'Unrecognised JSON format. Choose a backup or supported collection export.',

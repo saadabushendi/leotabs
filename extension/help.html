@@ -1,22 +1,21 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>LeoTabs · Help</title>
+    <title>ليو تابس · المساعدة</title>
     <link rel="stylesheet" href="ui/styles.css" />
   </head>
   <body>
     <main class="help-page">
-      <a href="app.html">← Library</a>
-      <h1>Help</h1>
+      <a href="app.html">→ المكتبة</a>
+      <h1>المساعدة</h1>
       <p>
-        <a href="app.html#tour">Quick start</a>
+        <a href="app.html#tour">جولة البدء السريع</a>
         ·
-        <a href="https://ringlochid.me/leotabs/docs/" target="_blank" rel="noopener">User guide</a>
-        · <a href="privacy.html">Privacy policy</a>
-        · <a href="mailto:support@ringlochid.me">Contact support</a>
+        <a href="https://ringlochid.me/leotabs/docs/" target="_blank" rel="noopener">دليل المستخدم</a>
+        · <a href="privacy.html">سياسة الخصوصية</a>
       </p>
       <section>
         <h2>Save and open tabs</h2>
@@ -85,6 +84,25 @@
           provide earlier saved work. Open search and choose /recovery for interrupted
           operations. Recovery restores saved URLs and groups, not unsaved form or app state.
           <a href="https://ringlochid.me/leotabs/docs/recovery/" target="_blank" rel="noopener">Recovery guide</a>.
+        </p>
+      </section>
+      <section>
+        <h2>Local folders and files / المسارات المحلية</h2>
+        <p>
+          To open a local path in Windows File Explorer, install the optional helper once.
+          Copy the extension ID from <code>chrome://extensions</code> and run this command
+          from the project folder:
+        </p>
+        <pre><code>powershell -ExecutionPolicy Bypass -File scripts\install-explorer-host.ps1 -ExtensionId YOUR_EXTENSION_ID</code></pre>
+        <p>
+          Then use <strong>Add link → Folder / File</strong> in any collection, or paste a
+          path such as <code>C:\Users\Name\Documents</code>. Clicking the saved item opens
+          it in File Explorer. This feature is Windows-only.
+        </p>
+        <p dir="rtl">
+          لفتح المسارات المحلية في مستكشف ملفات Windows، ثبّت المساعد مرة واحدة بالأمر أعلاه
+          بعد استبدال YOUR_EXTENSION_ID بمعرّف الإضافة. بعدها استخدم زر «مجلد» أو «ملف» عند
+          إضافة رابط، أو الصق المسار مباشرة.
         </p>
       </section>
       <section>

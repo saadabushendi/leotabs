@@ -27,6 +27,7 @@ import {
   htmlExport,
 } from '../lib/portable.js';
 import { endpointOrigin } from '../lib/integrations.js';
+import { CLOUD_ORIGIN } from '../lib/cloud-sync.js';
 import { linkPicker } from './link-picker.js';
 
 export function createActionDialogs({ getData, windowId, getTabIds, change, onOpen = () => {}, inLibrary = false, onQuickStart }) {
@@ -36,14 +37,14 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
     act = (fn) => task(fn);
   function saveTo(context, { closeTabs = data.state.settings.closeAfterStash } = {}) {
     const ids = selectedIds().filter((id) => data.tabs.some((t) => t.id === id && !t.pinned));
-    if (!ids.length) return toast('Select an unpinned tab', { error: true });
+    if (!ids.length) return toast('اختر تبويباً غير مثبّت', { error: true });
     const check = el('input', { type: 'checkbox', checked: closeTabs });
-    const adopt = el('input', {type:'checkbox', checked:false, 'aria-label':'and switch to new collection'});
+    const adopt = el('input', {type:'checkbox', checked:false, 'aria-label':'والتبديل إلى المجموعة الجديدة'});
     const windowIds=data.tabs.filter(t=>t.windowId===win&&!t.pinned).map(t=>t.id);
     const canAdopt=ids.length===windowIds.length&&ids.every(id=>windowIds.includes(id));
     adopt.disabled=!canAdopt;
     const save = button(
-      'Save tabs',
+      'حفظ التبويبات',
       act(async () => {
         save.disabled = true;
         try {
@@ -60,7 +61,7 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
       { className: 'primary' },
     );
     const label = () => {
-      save.textContent = check.checked ? 'Stash tabs' : 'Save tabs';
+      save.textContent = check.checked ? 'تخزين وإغلاق' : 'حفظ التبويبات';
       save.title = save.textContent;
       save.setAttribute('aria-label', save.textContent);
     };
@@ -68,14 +69,14 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
     adopt.onchange = () => {if(adopt.checked)check.checked=false;label();};
     label();
     const { close } = popover(
-      `Save ${countLabel(ids.length, 'tab')}`,
+      `حفظ ${ids.length} تبويب`,
       el(
         'div',
         {},
-        el('label', { class: 'check-label' }, check, 'and close them'),
-        el('label', { class: 'check-label', title:canAdopt?'':'Select all unpinned tabs in this window to switch to the new collection.' }, adopt, 'and switch to new collection'),
+        el('label', { class: 'check-label' }, check, 'وإغلاقها'),
+        el('label', { class: 'check-label', title:canAdopt?'':'حدّد جميع التبويبات غير المثبتة في هذه النافذة للتبديل إلى المجموعة الجديدة.' }, adopt, 'والتبديل إلى المجموعة الجديدة'),
       ),
-      [save, button('Cancel', () => close())],
+      [save, button('إلغاء', () => close())],
     );
   }
   let groupingBusy=false;
@@ -83,8 +84,8 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
   function topicOptions(title,run){
     if(groupingBusy)return;
     if(!data.connections.ai){settingsDetails('AI connection');return;}
-    const include=el('input',{type:'checkbox',checked:data.state.settings.regroupExisting!==false,'aria-label':'Include already grouped tabs'});
-    const apply=button('Organise by topic',act(async()=>{
+    const include=el('input',{type:'checkbox',checked:data.state.settings.regroupExisting!==false,'aria-label':'تضمين التبويبات المجمّعة مسبقاً'});
+    const apply=button('تنظيم حسب الموضوع',act(async()=>{
       apply.disabled=true;
       try{
         const granted=globalThis.__neoSurface
@@ -98,25 +99,25 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         close();await run(include.checked);
       }finally{apply.disabled=false;}
     }),{className:'primary topic-apply'});
-    const {close}=modal(title,el('div',{},el('label',{class:'check-label'},include,'Include already grouped tabs'),el('p',{class:'hint'},'Uncheck to keep existing groups')),[button('Cancel',()=>close()),apply]);
+    const {close}=modal(title,el('div',{},el('label',{class:'check-label'},include,'تضمين التبويبات المجمّعة مسبقاً'),el('p',{class:'hint'},'أزل التحديد للحفاظ على المجموعات الحالية')),[button('إلغاء',()=>close()),apply]);
   }
   function groupCollection(c) {
     const include = el('input', {type:'checkbox', checked:data.state.settings.regroupExisting!==false});
-    const {close} = popover('Group & sort', el('div', {},
-      el('p', {class:'hint'}, 'Group by website. Sort A–Z, with ungrouped tabs first.'),
-      el('label', {class:'check-label'}, include, 'Include already grouped tabs')),
-      [button('Cancel', () => close()), button('Group & sort', act(async () => {
+    const {close} = popover('تجميع وفرز', el('div', {},
+      el('p', {class:'hint'}, 'تجميع حسب الموقع وفرز أبجدي، مع إبقاء غير المجمّعة أولاً.'),
+      el('label', {class:'check-label'}, include, 'تضمين التبويبات المجمّعة مسبقاً')),
+      [button('إلغاء', () => close()), button('تجميع وفرز', act(async () => {
         close();
         await change('collection-group-sort', {collectionId:c.id, regroupExisting:include.checked});
       }), {className:'primary'})]);
   }
-  function aiTabs(){return topicOptions('Group open tabs by topic',runTopicTabs);}
+  function aiTabs(){return topicOptions('تجميع التبويبات المفتوحة حسب الموضوع',runTopicTabs);}
   async function runTopicTabs(regroupExisting){
     if(groupingBusy)return;
     if(!data.connections.ai){settingsDetails('AI connection');return;}
     groupingBusy=true;const requestId=uid();let cancelled=false;
-    const progress=el('span',{},'Grouping by topic…');
-    const cancel=button('Cancel',()=>{cancelled=true;rpc('ai-cancel',{requestId});progress.textContent='Cancelling…';});
+    const progress=el('span',{},'جاري التجميع حسب الموضوع…');
+    const cancel=button('إلغاء',()=>{cancelled=true;rpc('ai-cancel',{requestId});progress.textContent='جاري الإلغاء…';});
     toast(el('span',{class:'grouping-progress'},progress,cancel),{duration:0});
     try {await change('group-topic',{windowId:win,tabIds:groupingIds(),regroupExisting,requestId});}
     catch(error){toast(cancelled?'Grouping cancelled':error.message,{error:!cancelled});}
@@ -344,20 +345,20 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
     search.focus({ preventScroll: true });
   }
   function importDialog() {
-    const input = el('input', { type: 'file', hidden:true, 'aria-label':'Import file', accept: '.json,.html,.htm,.md,.markdown,.txt' });
+    const input = el('input', { type: 'file', hidden:true, 'aria-label':'استيراد ملف', accept: '.json,.html,.htm,.md,.markdown,.txt,.infinity' });
     input.onchange = act(async () => {
       const f = input.files[0];
       if (!f) return;
-      if (f.size > 20 * 1024 * 1024) throw new Error('Choose a file under 20 MB');
+      if (f.size > 20 * 1024 * 1024) throw new Error('اختر ملفاً أصغر من 20 ميجابايت');
       previewImport(parseImport(await f.text(), f.name));
     });
     focusedDialog(
-      'Import data',
+      'استيراد البيانات',
       el(
         'div',
         { class: 'transfer-options' },
         button(
-          'Import browser bookmarks',
+          'استيراد إشارات المتصفح',
           act(async () => {
             if (!(await chrome.permissions.request({ permissions: ['bookmarks'] }))) return;
             previewImport(importBookmarkTree(await rpc('bookmarks-read')));
@@ -367,15 +368,15 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         el(
           'details',
           {},
-          el('summary', {}, 'Import from a file'),
+          el('summary', {}, 'الاستيراد من ملف'),
           el(
             'p',
             { class: 'hint' },
-            'Backup JSON, bookmark HTML, Markdown, Toby JSON or OneTab text.',
+            'نسخة احتياطية JSON، ملف Infinity (.infinity)، إشارات HTML، Markdown، Toby أو OneTab.',
           ),
-          el('div', {class:'file-picker'}, input, button('Choose file', () => input.click(), {glyph:'plus',className:'dialog-action'})),
+          el('div', {class:'file-picker'}, input, button('اختيار ملف', () => input.click(), {glyph:'plus',className:'dialog-action'})),
         ),
-        button('Export & import', backupDialog, {glyph:'arrow',className:'transfer-switch'}),
+        button('التصدير والاستيراد', backupDialog, {glyph:'arrow',className:'transfer-switch'}),
       ),
     );
   }
@@ -383,40 +384,40 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
   function previewImport(result) {
     const preferences = el('input', { type: 'checkbox' });
     const { close } = modal(
-      'Review import',
+      'مراجعة الاستيراد',
       el(
         'div',
         {},
         el(
           'p',
           {},
-          `${result.collections.length} collections · ${result.links} links${result.skipped ? ` · ${result.skipped} unsupported links skipped` : ''}`,
+          `${result.collections.length} مجموعة · ${result.links} رابط${result.skipped ? ` · تم تخطي ${result.skipped} رابط غير مدعوم` : ''}`,
         ),
         el(
           'div',
           { class: 'review-list' },
           result.collections.map((c) => el('p', {}, `${c.name} · ${c.links.length}`)),
         ),
-        el('p', { class: 'hint' }, 'Imported collections are added as separate copies.'),
+        el('p', { class: 'hint' }, 'تُضاف المجموعات المستوردة كنسخ منفصلة.'),
         result.settings
           ? el(
               'label',
               { class: 'check-label' },
               preferences,
-              'Restore saved preferences',
+              'استعادة الإعدادات المحفوظة',
             )
           : null,
         result.settings
           ? el(
               'p',
               { class: 'hint' },
-              'Keys and website permissions are not in backups. Automatic preview capture stays off until enabled in Settings. Recovery log entries are imported for reference; old browser actions are never replayed.',
+              'المفاتيح وأذونات المواقع لا تُحفظ في النسخ الاحتياطية. يظل التقاط المعاينة التلقائي متوقفاً حتى تفعيله من الإعدادات.',
             )
           : null,
       ),
       [
         button(
-          'Import collections',
+          'استيراد المجموعات',
           act(async () => {
             await change('import', {
               collections: result.collections,
@@ -740,6 +741,259 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
       ),
     );
   }
+  function automationDialog() {
+    const s = data.state.settings;
+    const body = el('div', { class: 'settings-list' });
+    const budget = el('input', {
+      type: 'number',
+      min: '0',
+      max: '200',
+      value: String(s.tabBudget || 0),
+      'aria-label': 'ميزانية التبويبات',
+    });
+    const saveBudget = button(
+      'حفظ',
+      act(async () => {
+        await change('settings', {
+          settings: {
+            tabBudget: Math.max(0, Math.min(200, Number(budget.value) || 0)),
+          },
+        });
+        toast('تم حفظ ميزانية التبويبات');
+      }),
+    );
+    body.append(
+      el(
+        'label',
+        { class: 'settings-preference' },
+        el('span', {}, 'ميزانية التبويبات لكل نافذة (0 = بلا حد)'),
+        budget,
+        saveBudget,
+      ),
+      el('hr'),
+      el('h3', {}, 'الوصفات'),
+    );
+    const list = el('div', { class: 'automation-list' });
+    const recipes = s.recipes || [];
+    if (!recipes.length) list.append(el('p', { class: 'hint' }, 'لا توجد وصفات بعد.'));
+    for (const recipe of recipes) {
+      const toggle = el('input', {
+        type: 'checkbox',
+        checked: recipe.enabled !== false,
+        'aria-label': 'تفعيل الوصفة',
+      });
+      toggle.onchange = act(async () => {
+        const next = (data.state.settings.recipes || []).map((r) =>
+          r.id === recipe.id ? { ...r, enabled: toggle.checked } : r,
+        );
+        await change('settings', { settings: { recipes: next } });
+      });
+      const remove = button(
+        'حذف',
+        act(async () => {
+          const next = (data.state.settings.recipes || []).filter(
+            (r) => r.id !== recipe.id,
+          );
+          await change('settings', { settings: { recipes: next } });
+          close();
+          automationDialog();
+        }),
+        { className: 'danger' },
+      );
+      list.append(
+        el(
+          'div',
+          { class: 'automation-row' },
+          toggle,
+          el(
+            'div',
+            { class: 'automation-copy' },
+            el('strong', {}, recipe.name),
+            el(
+              'small',
+              {},
+              recipe.trigger.type === 'url'
+                ? recipe.trigger.pattern
+                : `عدد التبويبات > ${recipe.trigger.threshold}`,
+            ),
+          ),
+          remove,
+        ),
+      );
+    }
+    body.append(list, el('hr'), el('h3', {}, 'إضافة وصفة'));
+    const name = el('input', { placeholder: 'اسم الوصفة' });
+    const type = el('select', {}, [
+      el('option', { value: 'url' }, 'رابط يطابق'),
+      el('option', { value: 'tabs' }, 'عدد التبويبات'),
+    ]);
+    const pattern = el('input', { placeholder: 'مثال: *github.com*' });
+    const threshold = el('input', { type: 'number', min: '1', max: '200', value: '25' });
+    const action = el('select', {}, [
+      el('option', { value: 'save' }, 'حفظ في مجموعة'),
+      el('option', { value: 'discard' }, 'تعليق التبويب'),
+      el('option', { value: 'pin' }, 'تثبيت التبويب'),
+    ]);
+    const collection = el(
+      'select',
+      {},
+      (data.state.collections || []).map((c) => el('option', { value: c.id }, c.name)),
+    );
+    const triggerField = field('نمط الرابط', pattern);
+    const thresholdField = field('الحد', threshold);
+    const collectionField = field('المجموعة', collection);
+    const sync = () => {
+      triggerField.hidden = type.value !== 'url';
+      thresholdField.hidden = type.value !== 'tabs';
+      collectionField.hidden = action.value !== 'save';
+    };
+    type.onchange = action.onchange = sync;
+    sync();
+    body.append(
+      field('الاسم', name),
+      field('المشغّل', type),
+      triggerField,
+      thresholdField,
+      field('الإجراء', action),
+      collectionField,
+      el(
+        'p',
+        { class: 'hint' },
+        'وصفات الروابط تعمل عند اكتمال تحميل الصفحة، ووصفات العدد عند تغيّر التبويبات.',
+      ),
+    );
+    const add = button(
+      'إضافة وصفة',
+      act(async () => {
+        if (action.value === 'save' && !(data.state.collections || []).length)
+          return toast('أنشئ مجموعة أولاً', { error: true });
+        const next = [
+          ...(data.state.settings.recipes || []),
+          {
+            id: uid(),
+            name: name.value,
+            enabled: true,
+            trigger: {
+              type: type.value,
+              pattern: pattern.value,
+              threshold: Number(threshold.value) || 25,
+            },
+            action: { type: action.value, collectionId: collection.value, note: '' },
+          },
+        ];
+        await change('settings', { settings: { recipes: next } });
+        close();
+        automationDialog();
+      }),
+      { className: 'primary' },
+    );
+    const { close } = focusedDialog('الأتمتة وميزانية التبويبات', body, [
+      button('إغلاق', () => close()),
+      add,
+    ]);
+    name.focus();
+  }
+
+  function downloadBlob(name, text, type = 'text/plain;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const anchor = el('a', { href: url, download: name });
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function base64Bytes(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunk)
+      binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+    return btoa(binary);
+  }
+
+  async function buildWindowsSetup() {
+    const [template, source, icon] = await Promise.all([
+      fetch(chrome.runtime.getURL('install/install-explorer-host.template.ps1')).then((response) =>
+        response.text(),
+      ),
+      fetch(chrome.runtime.getURL('install/LeoTabsExplorerHost.cs')).then((response) =>
+        response.text(),
+      ),
+      fetch(chrome.runtime.getURL('icons/128.png')).then((response) =>
+        response.arrayBuffer(),
+      ),
+    ]);
+    return template
+      .replaceAll('__EXTENSION_ID__', chrome.runtime.id)
+      .replaceAll('__SOURCE_BASE64__', base64Bytes(new TextEncoder().encode(source)))
+      .replaceAll('__ICON_BASE64__', base64Bytes(new Uint8Array(icon)));
+  }
+
+  async function windowsIntegrationDialog() {
+    const status = await rpc('explorer-status').catch(() => ({ installed: false }));
+    const note = el(
+      'p',
+      { class: 'hint' },
+      status.installed
+        ? 'التكامل مثبّت ويعمل على هذا الجهاز.'
+        : 'التكامل غير مثبّت. نزّل الملف وشغّله مرة واحدة.',
+    );
+    const command =
+      'powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\\Downloads\\LeoTabs-Explorer-Setup.ps1"';
+    const removeCommand = command + ' -Uninstall';
+    const download = button(
+      'تنزيل مثبّت التكامل',
+      act(async () => {
+        const script = await buildWindowsSetup();
+        downloadBlob('LeoTabs-Explorer-Setup.ps1', script);
+        note.textContent = 'تم التنزيل. شغّل الأمر المنسوخ من Win+R أو PowerShell.';
+      }),
+      { className: 'primary' },
+    );
+    const downloadCmd = button(
+      'تنزيل ملف تشغيل (.cmd)',
+      act(async () => {
+        downloadBlob(
+          'Run-LeoTabs-Setup.cmd',
+          '@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0LeoTabs-Explorer-Setup.ps1"\r\npause\r\n',
+        );
+        note.textContent = 'نزّل الملفين في نفس المجلد ثم شغّل Run-LeoTabs-Setup.cmd.';
+      }),
+    );
+    const copyInstall = button(
+      'نسخ أمر التثبيت',
+      act(async () => {
+        await navigator.clipboard.writeText(command);
+        toast('تم نسخ أمر التثبيت');
+      }),
+    );
+    const copyRemove = button(
+      'نسخ أمر الإزالة',
+      act(async () => {
+        await navigator.clipboard.writeText(removeCommand);
+        toast('تم نسخ أمر الإزالة');
+      }),
+    );
+    const body = el(
+      'div',
+      { class: 'settings-list' },
+      note,
+      el(
+        'p',
+        { class: 'hint' },
+        'نزّل LeoTabs-Explorer-Setup.ps1 ثم شغّل الأمر. يثبّت المساعد وقائمة النقر الأيمن وروابط leotabs://.',
+      ),
+      el('div', { class: 'e2e-actions' }, download, downloadCmd),
+      el('div', { class: 'e2e-actions' }, copyInstall, copyRemove),
+      el(
+        'p',
+        { class: 'hint' },
+        'الملف يحمل معرّف الإضافة الحالي، لذا نزّله من المتصفح الذي ستستخدمه. بعد التثبيت أعد تحميل الإضافة.',
+      ),
+    );
+    const { close } = focusedDialog('تكامل Windows', body);
+  }
+
   function settingsDialog() {
     const s = data.state.settings;
     const allCollapsed = data.state.collections.length > 0 && data.state.collections.every(c => c.collapsed);
@@ -802,42 +1056,48 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
     };
     body.append(
       preference('Theme', 'theme', [
-        ['system', 'System'],
-        ['light', 'Light'],
-        ['dark', 'Dark'],
+        ['system', 'النظام'],
+        ['light', 'فاتح'],
+        ['dark', 'داكن'],
       ]),
-      ...(!inLibrary ? [toggle('Show this window only', 'currentWindowOnly')] : []),
-      toggle('Auto-update all collections', 'autoUpdateDefault'),
-      ...(!inLibrary ? [toggle('Auto-group new tabs', 'autoGroup')] : []),
+      ...(!inLibrary ? [toggle('عرض هذه النافذة فقط', 'currentWindowOnly')] : []),
+      toggle('تحديث جميع المجموعات تلقائياً', 'autoUpdateDefault'),
+      toggle('وضع الأداء (بدون أيقونات مواقع)', 'performanceMode'),
+      ...(!inLibrary ? [toggle('تجميع التبويبات الجديدة تلقائياً', 'autoGroup')] : []),
 
-      row(allCollapsed ? 'Expand all collections' : 'Collapse all collections',
+      row(allCollapsed ? 'توسيع جميع المجموعات' : 'طيّ جميع المجموعات',
         act(() => change('collapse-collections', { collapsed: !allCollapsed })), 'chevron'),
       el('hr'),
-      row('AI connection', () => settingsDetails('AI connection'), 'sparkles'),
-      row('Notion', () => settingsDetails('Notion'), 'note'),
-      row('Open Library in its own window', () => change('library-window',{}), 'external'),
+      row('حسابي ومزامنة السحابة', accountDialog, 'library'),
+      row('محرك البحث في الويب', searchEngineDialog, 'external'),
+      row('تعيين كصفحة رئيسية (زر الهوم)', setAsHomePageDialog, 'external'),
+      row('اتصال الذكاء الاصطناعي', () => settingsDetails('AI connection'), 'sparkles'),
+      row('نوشن (Notion)', () => settingsDetails('Notion'), 'note'),
+      row('فتح المكتبة في نافذة مستقلة', () => change('library-window',{}), 'external'),
+      row('الأتمتة وميزانية التبويبات', automationDialog, 'sparkles'),
+      row('تكامل Windows (المستكشف والبروتوكول)', windowsIntegrationDialog, 'external'),
       el('hr'),
-      ...(!inLibrary ? [row('Import data', importDialog, 'plus')] : []),
-      row('Export & import', backupDialog, 'tray'),
-      row('Privacy & permissions', () => settingsDetails('Data & permissions'), 'settings'),
+      ...(!inLibrary ? [row('استيراد البيانات', importDialog, 'plus')] : []),
+      row('التصدير والاستيراد', backupDialog, 'tray'),
+      row('الخصوصية والأذونات', () => settingsDetails('Data & permissions'), 'settings'),
       el('hr'),
       row(
-        'Keyboard shortcuts',
+        'اختصارات لوحة المفاتيح',
         () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
         'external',
       ),
       row(
-        'Quick start',
+        'جولة البدء السريع',
         () => onQuickStart ? onQuickStart() : chrome.tabs.create({url:chrome.runtime.getURL('app.html')+'#tour'}),
         'library',
       ),
       row(
-        'Help & privacy',
+        'المساعدة والخصوصية',
         () => chrome.tabs.create({ url: chrome.runtime.getURL('help.html') }),
         'external',
       ),
     );
-    const result = popover('Settings', body);
+    const result = popover('الإعدادات', body);
     close = result.close;
     result.dialog.classList.add('settings-menu');
     // Preserve the original anchor after CSS changes the menu dimensions.
@@ -937,14 +1197,14 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
     const aiKey = el('input', {
         type: 'password',
         autocomplete: 'off',
-        placeholder: data.connections.ai ? 'Saved · leave blank to keep' : 'Your API key',
+        placeholder: data.connections.ai ? 'محفوظ · اتركه فارغاً للإبقاء عليه' : 'مفتاح API الخاص بك',
       }),
       notionKey = el('input', {
         type: 'password',
         autocomplete: 'off',
         placeholder: data.connections.notion
-          ? 'Saved · leave blank to keep'
-          : 'Your internal integration token',
+          ? 'محفوظ · اتركه فارغاً للإبقاء عليه'
+          : 'رمز التكامل الداخلي (Token)',
       });
     const body = el(
       'div',
@@ -953,20 +1213,20 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         'section',
         { class: 'settings-section' },
         el('h3', {}, 'AI connection'),
-        field('Provider', select('provider', Object.keys(PROVIDERS))),
-        field('Model', input('model')),
-        field('Compatible endpoint (complete chat/completions URL)', input('aiEndpoint')),
-        field('API key', aiKey),
+        field('المزوّد', select('provider', Object.keys(PROVIDERS))),
+        field('النموذج (Model)', input('model')),
+        field('نقطة النهاية المتوافقة (رابط chat/completions كامل)', input('aiEndpoint')),
+        field('مفتاح API', aiKey),
 
         el(
           'p',
           { class: 'hint' },
-          'Saving this connection enables AI requests directly to your provider. Newly saved collections may be named automatically using their titles and full URLs. AI organisation also sends collection names and notes. Screenshots and page text are not sent. Your provider may retain requests and charge for them.',
+          'حفظ هذا الاتصال يفعّل طلبات الذكاء الاصطناعي مباشرة إلى المزوّد المختار. قد تُسمّى المجموعات المحفوظة حديثاً تلقائياً باستخدام العناوين والروابط.',
         ),
-        el('p', {class:'hint'}, 'Keys stay in browser-local storage, without LeoTabs-managed encryption, and are excluded from backups. Forget a key or revoke optional website access to stop its use.'),
-        el('a', {href:'privacy.html', target:'_blank', rel:'noopener'}, 'Privacy policy'),
+        el('p', {class:'hint'}, 'تُحفظ المفاتيح محلياً في المتصفح وتُستثنى من النسخ الاحتياطية.'),
+        el('a', {href:'privacy.html', target:'_blank', rel:'noopener'}, 'سياسة الخصوصية'),
         button(
-          'Forget AI key',
+          'حذف مفتاح الذكاء الاصطناعي',
           act(async () => {
             await change('credentials', {
               aiKey: '',
@@ -982,11 +1242,11 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         'section',
         { class: 'settings-section' },
         el('h3', {}, 'Notion'),
-        field('Notion integration token', notionKey),
-        field('Notion parent page ID', input('notionParent')),
-        el('p', {class:'hint'}, 'Exports send collection titles, URLs, groups and notes directly to Notion. Library export includes all collections. People with access to the destination may see them. Your token stays in browser-local storage without LeoTabs-managed encryption and is excluded from backups.'),
+        field('رمز تكامل Notion', notionKey),
+        field('معرّف الصفحة الرئيسية في Notion', input('notionParent')),
+        el('p', {class:'hint'}, 'يرسل التصدير عناوين المجموعات والروابط والملاحظات مباشرة إلى Notion.'),
         button(
-          'Forget Notion token',
+          'حذف رمز Notion',
           act(() => change('credentials', { notionKey: '' })),
         ),
       ),
@@ -1009,8 +1269,8 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
       }
       fields.aiEndpoint.closest('.field').hidden = fields.provider.value !== 'compatible';
       aiKey.placeholder = data.connections.aiProviders?.[aiConnectionId(draftConnection())]
-        ? 'Saved for this provider · leave blank to keep'
-        : 'API key for ' + provider.name;
+        ? 'محفوظ لهذا المزوّد · اتركه فارغاً للإبقاء عليه'
+        : 'مفتاح API لـ ' + provider.name;
     }
     if (sectionName === 'AI connection') {
       fields.provider.onchange = () => updateProvider(true);
@@ -1021,13 +1281,13 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
       Object.entries(fields).filter(([, node]) => section.contains(node)),
     );
     const { close } = focusedDialog(
-      sectionName === 'Data & permissions' ? 'Privacy & permissions' : sectionName,
+      sectionName === 'Data & permissions' ? 'الخصوصية والأذونات' : sectionName === 'AI connection' ? 'اتصال الذكاء الاصطناعي' : sectionName,
       body,
       sectionName === 'Data & permissions'
         ? []
         : [
             button(
-              'Save settings',
+              'حفظ الإعدادات',
               act(async () => {
                 const settings = Object.fromEntries(
                   Object.entries(activeFields).map(([k, v]) => [k, v.value]),
@@ -1278,8 +1538,324 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
   function stashDialog(context) {
     return saveTo(context, { closeTabs: true });
   }
+  function searchEngineDialog() {
+    const s = data.state.settings;
+    const engineSelect = el(
+      'select',
+      { 'aria-label': 'محرك البحث' },
+      [
+        ['google', 'Google (قوقل)'],
+        ['bing', 'Bing'],
+        ['duckduckgo', 'DuckDuckGo'],
+        ['perplexity', 'Perplexity AI'],
+        ['custom', 'موقع مخصص (رابط بحث)'],
+      ].map(([v, label]) => el('option', { value: v, selected: (s.searchEngine || 'google') === v }, label)),
+    );
+    const customInput = el('input', {
+      type: 'url',
+      value: s.customSearchUrl || '',
+      placeholder: 'https://www.google.com/search?q={query}',
+    });
+    const customWrap = el(
+      'label',
+      { class: 'field', hidden: engineSelect.value !== 'custom' },
+      el('span', {}, 'رابط البحث المخصص (استخدم {query} مكان كلمة البحث)'),
+      customInput,
+    );
+    engineSelect.onchange = () => {
+      customWrap.hidden = engineSelect.value !== 'custom';
+      if (engineSelect.value === 'custom') customInput.focus();
+    };
+    const saveBtn = button(
+      'حفظ',
+      act(async () => {
+        if (engineSelect.value === 'custom' && !/^https?:\/\//i.test(customInput.value.trim()))
+          throw new Error('أدخل رابطاً صالحاً يبدأ بـ http:// أو https://');
+        await change('settings', {
+          settings: {
+            searchEngine: engineSelect.value,
+            customSearchUrl: customInput.value.trim(),
+          },
+        });
+        close();
+        toast('تم حفظ محرك البحث');
+      }),
+      { className: 'primary' },
+    );
+    const { close } = focusedDialog(
+      'محرك البحث في الويب',
+      el(
+        'div',
+        { class: 'dialog-settings' },
+        el('p', { class: 'hint' }, 'اختر الموقع الذي يُستخدم عند البحث من شريط البحث العلوي في وضع "بحث الويب".'),
+        el('label', { class: 'field' }, el('span', {}, 'محرك البحث'), engineSelect),
+        customWrap,
+      ),
+      [saveBtn],
+    );
+  }
+  async function setAsHomePageDialog() {
+    const homeUrl = chrome.runtime.getURL('app.html');
+    await navigator.clipboard.writeText(homeUrl).catch(() => {});
+    const urlInput = el('input', { type: 'text', value: homeUrl, readOnly: true, onclick: () => urlInput.select() });
+    const copyBtn = button('نسخ الرابط', async () => {
+      await navigator.clipboard.writeText(homeUrl).catch(() => {});
+      toast('تم نسخ الرابط');
+    });
+    const openSettingsBtn = button(
+      'فتح إعدادات المظهر في المتصفح',
+      () => chrome.tabs.create({ url: 'chrome://settings/appearance' }),
+      { className: 'primary' },
+    );
+    focusedDialog(
+      'تعيين كصفحة رئيسية (زر الهوم)',
+      el(
+        'div',
+        { class: 'dialog-settings' },
+        el('p', {}, 'لا يسمح متصفح Chrome للإضافات بتغيير رابط زر الهوم برمجياً، لكن تم نسخ رابط الإضافة جاهزاً لك:'),
+        urlInput,
+        el('p', { class: 'hint' }, 'اضغط الزر أدناه لفتح إعدادات المظهر، ثم فعّل "إظهار زر الصفحة الرئيسية" واختر إدخال عنوان ويب مخصص والصق الرابط (Ctrl+V).'),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, openSettingsBtn, copyBtn),
+      ),
+    );
+  }
+  async function accountDialog() {
+    let session = await rpc('cloud-status').catch(() => null);
+    const body = el('div', { class: 'dialog-settings' });
+    const renderAccount = () => {
+      body.replaceChildren();
+      if (!session?.user) {
+        let mode = 'login';
+        const nameInput = el('input', { type: 'text', placeholder: 'الاسم الكامل' });
+        const nameField = el('label', { class: 'field', hidden: true }, el('span', {}, 'الاسم'), nameInput);
+        const emailInput = el('input', { type: 'email', placeholder: 'name@example.com' });
+        const passInput = el('input', { type: 'password', placeholder: '6 أحرف على الأقل' });
+        const status = el('p', { class: 'hint', role: 'alert' });
+        const submit = button(
+          'تسجيل الدخول',
+          act(async () => {
+            submit.disabled = true;
+            status.textContent = '';
+            try {
+              const granted = await chrome.permissions.request({ origins: [CLOUD_ORIGIN] });
+              if (!granted) {
+                status.textContent = 'يجب منح إذن الاتصال بخادم المزامنة أولاً.';
+                return;
+              }
+              session = await rpc(mode === 'register' ? 'cloud-register' : 'cloud-login', {
+                name: nameInput.value,
+                email: emailInput.value,
+                password: passInput.value,
+              });
+              toast(
+                session.pulled
+                  ? `مرحباً ${session.user.name} · تم جلب مساحاتك ومواقعك من السحابة`
+                  : `مرحباً ${session.user.name}`,
+              );
+              const accBtn = $('#account');
+              if (accBtn) accBtn.textContent = session.user.name;
+              if (session.pulled) {
+                close();
+                location.reload();
+              } else renderAccount();
+            } catch (err) {
+              status.textContent = err?.message || 'تعذّر تسجيل الدخول';
+            } finally {
+              submit.disabled = false;
+            }
+          }),
+          { className: 'primary' },
+        );
+        const toggleBtn = button('إنشاء حساب جديد', () => {
+          mode = mode === 'login' ? 'register' : 'login';
+          nameField.hidden = mode !== 'register';
+          submit.textContent = mode === 'register' ? 'إنشاء حساب' : 'تسجيل الدخول';
+          toggleBtn.textContent = mode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد';
+          status.textContent = '';
+        });
+        body.append(
+          el('p', { class: 'hint' }, 'سجّل الدخول لحفظ مساحاتك وروابطك في قاعدة بيانات Neon ومزامنتها عبر أجهزتك.'),
+          nameField,
+          el('label', { class: 'field' }, el('span', {}, 'البريد الإلكتروني'), emailInput),
+          el('label', { class: 'field' }, el('span', {}, 'كلمة المرور'), passInput),
+          status,
+          el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, submit, toggleBtn),
+        );
+        return;
+      }
+
+      const status = el('p', { class: 'hint', role: 'status' });
+      const syncTime = session.lastSyncAt
+        ? new Date(session.lastSyncAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+        : 'لم تتم المزامنة بعد';
+      const autoSyncCheck = el('input', {
+        type: 'checkbox',
+        checked: session.autoSync !== false,
+        onchange: act(async () => {
+          session = await rpc('cloud-auto-sync', { enabled: autoSyncCheck.checked });
+          toast(autoSyncCheck.checked ? 'تم تفعيل المزامنة التلقائية المباشرة' : 'تم إيقاف المزامنة التلقائية');
+        }),
+      });
+      const pushBtn = button(
+        'حفظ الروابط الحالية للحساب (رفع للسحابة)',
+        act(async () => {
+          pushBtn.disabled = true;
+          status.textContent = 'جاري حفظ الروابط في السحابة…';
+          try {
+            if (!(await chrome.permissions.request({ origins: [CLOUD_ORIGIN] }))) return;
+            const res = await rpc('cloud-push');
+            session = await rpc('cloud-status');
+            status.textContent = `تم الحفظ بنجاح (${res.collectionsCount} مجموعة · ${res.linksCount} رابط)`;
+            toast('تم حفظ الروابط في حسابك');
+          } finally {
+            pushBtn.disabled = false;
+          }
+        }),
+        { className: 'primary' },
+      );
+      const pullReplaceBtn = button(
+        'جلب الروابط من الحساب (استبدال المحلي)',
+        act(async () => {
+          pullReplaceBtn.disabled = true;
+          status.textContent = 'جاري جلب الروابط…';
+          try {
+            if (!(await chrome.permissions.request({ origins: [CLOUD_ORIGIN] }))) return;
+            const res = await rpc('cloud-pull', { mode: 'replace' });
+            if (res.empty) {
+              status.textContent = 'لا توجد روابط محفوظة في الحساب بعد.';
+              return;
+            }
+            session = await rpc('cloud-status');
+            status.textContent = `تم الجلب بنجاح (${res.collectionsCount} مجموعة · ${res.linksCount} رابط)`;
+            toast('تم جلب الروابط من حسابك');
+            close();
+            location.reload();
+          } finally {
+            pullReplaceBtn.disabled = false;
+          }
+        }),
+      );
+      const pullMergeBtn = button(
+        'جلب ودمج مع الروابط المحلية',
+        act(async () => {
+          pullMergeBtn.disabled = true;
+          status.textContent = 'جاري الجلب والدمج…';
+          try {
+            if (!(await chrome.permissions.request({ origins: [CLOUD_ORIGIN] }))) return;
+            const res = await rpc('cloud-pull', { mode: 'merge' });
+            if (res.empty) {
+              status.textContent = 'لا توجد روابط محفوظة في الحساب بعد.';
+              return;
+            }
+            session = await rpc('cloud-status');
+            status.textContent = `تم الدمج بنجاح (${res.collectionsCount} مجموعة · ${res.linksCount} رابط)`;
+            toast('تم دمج روابط حسابك');
+            close();
+            location.reload();
+          } finally {
+            pullMergeBtn.disabled = false;
+          }
+        }),
+      );
+      const logoutBtn = button(
+        'تسجيل الخروج',
+        act(async () => {
+          await rpc('cloud-logout');
+          session = null;
+          const accBtn = $('#account');
+          if (accBtn) accBtn.textContent = 'حسابي';
+          toast('تم تسجيل الخروج');
+          renderAccount();
+        }),
+        { className: 'danger-action' },
+      );
+      const e2ePass = el('input', {
+        type: 'password',
+        placeholder: 'عبارة مرور التشفير (8 أحرف على الأقل)',
+        autocomplete: 'new-password',
+      });
+      const e2eStatus = el(
+        'p',
+        { class: 'hint' },
+        session.e2e
+          ? 'التشفير من طرف إلى طرف مفعّل. تُرفع المكتبة مشفّرة ولا يستطيع الخادم قراءتها.'
+          : 'التشفير من طرف إلى طرف غير مفعّل.',
+      );
+      const e2eActions = el('div', { class: 'e2e-actions' });
+      if (session.e2e) {
+        if (session.needsPassphrase) {
+          e2eActions.append(
+            e2ePass,
+            button(
+              'فتح القفل وجلب المكتبة',
+              act(async () => {
+                await rpc('cloud-e2e-unlock', { passphrase: e2ePass.value });
+                await rpc('cloud-pull', { mode: 'replace' });
+                session = await rpc('cloud-status');
+                toast('تم فتح القفل وجلب المكتبة');
+                close();
+                location.reload();
+              }),
+              { className: 'primary' },
+            ),
+          );
+        } else {
+          e2eActions.append(
+            button(
+              'تعطيل التشفير',
+              act(async () => {
+                await rpc('cloud-e2e-disable');
+                session = await rpc('cloud-status');
+                toast('تم تعطيل التشفير');
+                renderAccount();
+              }),
+              { className: 'danger' },
+            ),
+          );
+        }
+      } else {
+        e2eActions.append(
+          e2ePass,
+          button(
+            'تفعيل التشفير',
+            act(async () => {
+              await rpc('cloud-e2e-enable', { passphrase: e2ePass.value });
+              session = await rpc('cloud-status');
+              toast('تم تفعيل التشفير من طرف إلى طرف');
+              renderAccount();
+            }),
+            { className: 'primary' },
+          ),
+        );
+      }
+      autoSyncCheck.disabled = session.e2e === true;
+      const e2eSection = el(
+        'div',
+        { class: 'e2e-section' },
+        el('h3', {}, 'التشفير من طرف إلى طرف'),
+        e2eStatus,
+        e2eActions,
+        el(
+          'p',
+          { class: 'hint' },
+          'عبارة المرور تبقى على هذا الجهاز فقط. تُشفَّر المكتبة قبل رفعها، ولا يستطيع الخادم فكّها. المزامنة التلقائية معطّلة أثناء التشفير.',
+        ),
+      );
+      body.append(
+        el('p', {}, el('strong', {}, session.user.name), ' · ', session.user.email),
+        el('label', { class: 'check-label' }, autoSyncCheck, 'المزامنة التلقائية المباشرة عند إضافة أو تعديل أي موقع'),
+        el('p', { class: 'hint' }, `آخر مزامنة: ${syncTime}`),
+        el('div', { style: 'display:grid;gap:8px;margin-top:8px' }, pushBtn, pullReplaceBtn, pullMergeBtn, logoutBtn),
+        e2eSection,
+        status,
+      );
+    };
+    const { close } = focusedDialog('حسابي ومزامنة السحابة', body);
+    renderAccount();
+  }
   return {
     save: saveTo,
+    account: accountDialog,
     update: updateCollection,
     versions: collectionVersions,
     stash: stashDialog,

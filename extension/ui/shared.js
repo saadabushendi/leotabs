@@ -153,6 +153,9 @@ export function domain(url) {
 const iconImages = new Map();
 export function favicon(item) {
   const pageURL = item.resourceUrl || item.url;
+  if (/^file:/i.test(pageURL || '')) {
+    return el('span', { class: 'favicon local-path', title: pageURL }, '\uD83D\uDCC1');
+  }
   const mark = el(
     'span',
     {
@@ -161,6 +164,7 @@ export function favicon(item) {
     },
     String(domain(pageURL) || item.title || '?')[0].toUpperCase(),
   );
+  if (document.documentElement.dataset.performance === '1') return mark;
   if (/^https?:/.test(pageURL || '')) {
     const draw = (source) => {
       const image = el('canvas', {

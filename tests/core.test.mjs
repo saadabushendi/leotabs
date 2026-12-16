@@ -602,7 +602,7 @@ test('Gemini adapter sends only bounded selected link metadata and validates res
   const plan = await organize(
     c,
     'group',
-    initialState().settings,
+    { ...initialState().settings, provider: 'gemini', model: 'gemini-3.8-flash' },
     'test-key',
     async (url, options) => {
       call = { url, options };

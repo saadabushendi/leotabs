@@ -19,5 +19,11 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
+    "@neon/functions": "^0.11.0",
+    "pg": "^8.23.1"
   }
 }

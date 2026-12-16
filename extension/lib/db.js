@@ -26,7 +26,7 @@ function closedRows(operation) {
 }
 export function openDB() {
   return (connection ||= new Promise((resolve, reject) => {
-    const request = indexedDB.open('neo-library', 4);
+    const request = indexedDB.open('neo-library', 5);
     request.onupgradeneeded = () => {
       for (const name of [
         'state',
@@ -37,6 +37,7 @@ export function openDB() {
         'closed',
         'timeline',
         'favicons',
+        'reader',
       ]) {
         if (!request.result.objectStoreNames.contains(name))
           request.result.createObjectStore(name, { keyPath: 'id' });

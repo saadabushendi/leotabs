@@ -110,7 +110,7 @@ test('AI subset excludes other links and cannot accept IDs outside reviewed scop
   const plan = await organize(
     c,
     'group',
-    initialState().settings,
+    { ...initialState().settings, provider: 'gemini', model: 'gemini-3.8-flash' },
     'k',
     async (url, options) => {
       body = options.body;

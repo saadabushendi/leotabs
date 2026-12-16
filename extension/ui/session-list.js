@@ -22,14 +22,14 @@ export function sessionList({ data, query = '', windowId, history = false, refre
         ? await rpc('restore-recent-tab', { sessionId: row.id, url: link.url, windowId })
         : await rpc('restore-session', { sessionId: row.id });
     if (result?.failed?.length || result?.groupFailures?.length)
-      throw Error('Some tabs could not be restored. The snapshot is still available.');
+      throw Error('تعذرت استعادة بعض التبويبات. اللقطة ما زالت متاحة.');
     const focusId=link&&(result?.created?.[0]||result?.reused?.[0]);
     if(focusId)await rpc('activate',{tabId:focusId});
     await refresh();
   };
   const pageButton = (r, t) => {
     const b = button(
-      'Reopen tab: ' + (t.title || t.url),
+      'إعادة فتح التبويب: ' + (t.title || t.url),
       task(() => restore(r, t)),
       { className: 'tab-choice session-page' },
     );
@@ -64,7 +64,7 @@ export function sessionList({ data, query = '', windowId, history = false, refre
           el(
             'summary',
             {},
-            (r.name === 'Browsing session' ? 'Snapshot' : r.name) + ' · ' + tabs.length + ' tabs',
+            (r.name === 'Browsing session' ? 'لقطة' : r.name) + ' · ' + tabs.length + ' تبويب',
             el('small', { class: 'session-time' }, time),
           ),
         );
@@ -73,8 +73,8 @@ export function sessionList({ data, query = '', windowId, history = false, refre
         details.append(
           button(
             history
-              ? 'Restore ' + tabs.length + (tabs.length === 1 ? ' tab' : ' tabs')
-              : 'Restore window',
+              ? 'استعادة ' + tabs.length + ' تبويب'
+              : 'استعادة النافذة',
             task(() => restore(r)),
             { className: 'session-restore' },
           ),
@@ -88,15 +88,15 @@ export function sessionList({ data, query = '', windowId, history = false, refre
           'p',
           { class: 'empty' },
           query
-            ? 'No matching snapshots or tabs.'
+            ? 'لا توجد لقطات أو تبويبات مطابقة.'
             : history
-              ? 'Snapshots appear here as you browse.'
-              : 'No recently closed tabs or windows.',
+              ? 'ستظهر اللقطات هنا أثناء تصفحك.'
+              : 'لا توجد تبويبات أو نوافذ مغلقة مؤخراً.',
         ),
       );
     if (rows.length > limit)
       root.append(
-        button('Show more', () => {
+        button('عرض المزيد', () => {
           limit += 30;
           render();
         }),

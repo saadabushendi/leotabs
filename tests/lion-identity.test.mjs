@@ -73,7 +73,7 @@ test('page favicon, runtime paths and manifest fallback share the canonical Soft
   assert.match(html,/<link rel="icon"[^>]*href="icons\/lion.svg"/);
   assert(identitySvg('invalid').includes('color:'+DEFAULT_IDENTITY_COLOR));
   const manifest=JSON.parse(await readFile(new URL('../extension/manifest.json',import.meta.url),'utf8'));
-  assert.equal(manifest.name,'LeoTabs — Tab Manager & Switcher');
+  assert.equal(manifest.name,'ليو تابس — منظم التبويبات والمواقع');
   assert.equal(manifest.action.default_icon[16],manifest.icons[16]);
   assert.equal(manifest.action.default_icon[32],manifest.icons[32]);
 });

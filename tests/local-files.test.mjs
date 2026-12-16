@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {safeURL, snapshotTabs, validateCollections} from '../extension/lib/model.js';
-import {utilityTab, manageableURL} from '../extension/lib/tab-policy.js';
+import {utilityTab, manageableURL, fileURLToPath, localPathToFileURL} from '../extension/lib/tab-policy.js';
 import {website} from '../extension/lib/website-groups.js';
 import {parseImport, backupExport} from '../extension/lib/portable.js';
 import {restoreBrowserSession} from '../extension/lib/sessions.js';
@@ -18,6 +18,18 @@ test('local documents are manageable utility tabs, not saved links or website gr
     assert.equal(website(url),null);
   }
   assert.equal(safeURL(webURL),webURL,'An online PDF is still a normal web page');
+});
+
+test('local Windows paths convert to file URLs and back',()=>{
+  assert.equal(localPathToFileURL('C:\\Users\\me\\My Folder'),'file:///C:/Users/me/My%20Folder');
+  assert.equal(localPathToFileURL('D:/Projects/leotabs'),'file:///D:/Projects/leotabs');
+  assert.equal(localPathToFileURL('\\\\server\\share\\a b'),'file://server/share/a%20b');
+  assert.equal(fileURLToPath('file:///C:/Users/me/My%20Folder'),'C:\\Users\\me\\My Folder');
+  assert.equal(fileURLToPath('file://server/share/a%20b'),'\\\\server\\share\\a b');
+  assert.equal(localPathToFileURL('https://example.org'),null);
+  assert.equal(localPathToFileURL('relative\\folder'),null);
+  const kept=validateCollections([{id:'local',name:'Local',links:[{id:'one',url:'file:///C:/Users/me/My%20Folder',title:'My Folder'}]}],{allowLocal:true});
+  assert.deepEqual(kept[0].links.map(l=>l.url),['file:///C:/Users/me/My%20Folder']);
 });
 
 test('snapshots exclude local and new-tab pages without creating empty groups',()=>{

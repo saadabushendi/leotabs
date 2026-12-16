@@ -3,16 +3,16 @@ import {el,button,task} from './shared.js';
 
 export const TOUR_KEY='leotabs-onboarding-v1';
 const steps=[
-  {title:'Welcome to LeoTabs',text:'Choose your theme.',kind:'welcome'},
-  {title:'Save tabs',text:'Drag tabs from the sidebar into a collection.',target:'#tabs',kind:'save',media:['save-tabs',960,640]},
-  {title:'Stash all tabs',text:'Save your open tabs as a collection and close them.',target:'#tab-tools',kind:'stash',media:['stash-tabs',960,568]},
-  {title:'Organize saved tabs',text:'Select saved tabs and drag them into a new collection.',kind:'organize',media:['organize',1080,600]},
-  {title:'Switch collections',text:'Switch collections to replace your open tabs with a saved set.',kind:'collections',media:['switch-collections',1280,608]},
-  {title:'Organize with spaces',text:'Keep each project in its own space.',target:'#spaces',kind:'spaces'},
-  {title:'Search your library',target:'#tab-search',kind:'search'},
-  {title:'Switch tabs',kind:'switcher',media:['switch-tabs',1080,504]},
-  {title:'Pin LeoTabs for quick access',kind:'pin',media:['pin',818,430]},
-  {title:'Import saved tabs',text:'Bring your bookmarks or a LeoTabs backup.',kind:'import'},
+  {title:'مرحباً بك في ليو تابس',text:'اختر المظهر المناسب لك.',kind:'welcome'},
+  {title:'حفظ التبويبات',text:'اسحب التبويبات من الشريط الجانبي إلى أي مجموعة.',target:'#tabs',kind:'save',media:['save-tabs',960,640]},
+  {title:'تخزين جميع التبويبات',text:'احفظ تبويباتك المفتوحة كمجموعة وأغلقها.',target:'#tab-tools',kind:'stash',media:['stash-tabs',960,568]},
+  {title:'تنظيم التبويبات المحفوظة',text:'حدّد التبويبات المحفوظة واسحبها إلى مجموعة جديدة.',kind:'organize',media:['organize',1080,600]},
+  {title:'التبديل بين المجموعات',text:'بدّل بين المجموعات لاستبدال تبويباتك المفتوحة بمجموعة محفوظة.',kind:'collections',media:['switch-collections',1280,608]},
+  {title:'التنظيم بالمساحات',text:'احتفظ بكل مشروع في مساحته الخاصة.',target:'#spaces',kind:'spaces'},
+  {title:'البحث في مكتبتك',target:'#tab-search',kind:'search'},
+  {title:'التبديل بين التبويبات',kind:'switcher',media:['switch-tabs',1080,504]},
+  {title:'تثبيت ليو تابس للوصول السريع',kind:'pin',media:['pin',818,430]},
+  {title:'استيراد التبويبات المحفوظة',text:'أحضر إشاراتك المرجعية أو نسخة احتياطية.',kind:'import'},
 ];
 
 export function createOnboarding({onImport,getTheme,onTheme}) {
@@ -120,8 +120,8 @@ export function createOnboarding({onImport,getTheme,onTheme}) {
         const body=el('div',{class:'dialog-body tour-body'});
         if(step.text)body.append(el('p',{},step.text));
         if(step.kind==='welcome') {
-          const choices=el('div',{class:'tour-themes',role:'group','aria-label':'Theme'});
-          for(const [value,label] of [['system','System'],['dark','Dark'],['light','Light']]) {
+          const choices=el('div',{class:'tour-themes',role:'group','aria-label':'المظهر'});
+          for(const [value,label] of [['system','النظام'],['dark','داكن'],['light','فاتح']]) {
             const choice=control(label,task(async()=>{
               if(value===getTheme())return;
               const buttons=[...choices.querySelectorAll('button')];
@@ -135,20 +135,20 @@ export function createOnboarding({onImport,getTheme,onTheme}) {
           body.append(choices);
         }
         if(step.kind==='import')
-          body.append(control('Import',()=>close('completed',onImport),'dialog-action tour-import'));
+          body.append(control('استيراد',()=>close('completed',onImport),'dialog-action tour-import'));
         if(step.kind==='search')
-          body.append(el('p',{},'Press ',el('kbd',{},'/'),' to search your library.'));
+          body.append(el('p',{},'اضغط ',el('kbd',{},'/'),' للبحث في مكتبتك.'));
         if(step.kind==='switcher') {
           const shortcut=commands.find(command=>command.name==='open-switcher')?.shortcut;
           body.append(shortcut
-            ? el('p',{},'Press ',el('kbd',{},shortcut),' to switch between open tabs.')
-            : el('p',{},'Choose a page in the visual tab switcher.'));
+            ? el('p',{},'اضغط ',el('kbd',{},shortcut),' للتبديل بين التبويبات المفتوحة.')
+            : el('p',{},'اختر صفحة من مبدّل التبويبات المرئي.'));
         }
         if(step.kind==='pin') {
           const shortcut=commands.find(command=>command.name==='open-library')?.shortcut;
           body.append(shortcut
-            ? el('p',{},'Or press ',el('kbd',{},shortcut),' to open the library.')
-            : el('p',{},'Use the pin beside LeoTabs in your browser’s Extensions menu.'));
+            ? el('p',{},'أو اضغط ',el('kbd',{},shortcut),' لفتح المكتبة.')
+            : el('p',{},'استخدم أيقونة التثبيت بجانب ليو تابس في قائمة الإضافات.'));
         }
         if(step.media) {
           const [name,width,height]=step.media;
@@ -164,23 +164,23 @@ export function createOnboarding({onImport,getTheme,onTheme}) {
           video.addEventListener('error',()=>{
             if(!video.isConnected || !video.hasAttribute('src'))return;
             video.hidden=true;
-            body.append(el('p',{class:'hint',role:'status'},'The recording could not load.'));
+            body.append(el('p',{class:'hint',role:'status'},'تعذّر تحميل التسجيل.'));
             schedule();
           });
           body.append(video);
         }
-        const dots=el('nav',{class:'tour-dots','aria-label':'Guide steps'});
+        const dots=el('nav',{class:'tour-dots','aria-label':'خطوات الدليل'});
         steps.forEach((item,i)=>dots.append(el('button',{
-          type:'button',title:item.title,'aria-label':'Step '+(i+1)+': '+item.title,
+          type:'button',title:item.title,'aria-label':'الخطوة '+(i+1)+': '+item.title,
           ...(i===index?{'aria-current':'step'}:{}),onclick:()=>go(i),
         },el('span',{'aria-hidden':'true'}))));
         dialog.replaceChildren(
           el('div',{class:'tour-step'},
-            el('header',{class:'dialog-head'},title,el('span',{class:'tour-counter'},(index+1)+' of '+steps.length)),body),
+            el('header',{class:'dialog-head'},title,el('span',{class:'tour-counter'},(index+1)+' من '+steps.length)),body),
           el('footer',{class:'tour-footer'},
-            control('Skip',()=>close(),'tour-skip'),
-            ...(index?[control('Back',()=>go(index-1))]:[]),
-            control(index===steps.length-1?'Done':'Next',()=>index===steps.length-1?close('completed'):go(index+1),'primary')),
+            control('تخطي',()=>close(),'tour-skip'),
+            ...(index?[control('السابق',()=>go(index-1))]:[]),
+            control(index===steps.length-1?'تم':'التالي',()=>index===steps.length-1?close('completed'):go(index+1),'primary')),
           dots);
         dialog.dataset.step=String(index+1);
         dialog.dataset.kind=step.kind;

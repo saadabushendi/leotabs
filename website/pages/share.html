@@ -1,0 +1,28 @@
+<section class="share-page">
+  <h1>Send a link to LeoTabs</h1>
+  <p class="lead">Share a page from your phone, then open it in LeoTabs on the Windows PC where the extension is installed.</p>
+  <div id="share-app" class="share-card">
+    <p id="share-empty" class="small" hidden>
+      Nothing was shared. Open this page from your phone's share sheet, or add a link in the address bar: <code>?url=https://example.com</code>.
+    </p>
+    <div id="share-result" hidden>
+      <p id="share-label" class="small">Link ready</p>
+      <p id="share-url" class="share-url"></p>
+      <div class="share-actions">
+        <a id="share-open" class="button" href="#">Open in LeoTabs</a>
+        <button id="share-copy" class="button secondary" type="button">Copy link</button>
+        <button id="share-system" class="button secondary" type="button" hidden>Share…</button>
+      </div>
+      <p id="share-status" class="small" role="status"></p>
+    </div>
+  </div>
+  <h2>How it works</h2>
+  <ol>
+    <li>Install LeoTabs in Chrome or Edge on Windows.</li>
+    <li>In LeoTabs, open Settings → Windows integration and install the helper once.</li>
+    <li>On your phone, add this page to your home screen so it appears in the share sheet.</li>
+    <li>Share a link here, then copy the LeoTabs link and open it on your PC.</li>
+  </ol>
+  <p class="small">This page does not upload shared links. It only builds a local <code>leotabs://</code> link in your browser.</p>
+  {{SHARE_SCRIPT}}
+</section>
