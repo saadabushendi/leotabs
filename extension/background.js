@@ -263,18 +263,33 @@ async function syncMobileInbox() {
       }
       const title = text(item.title || url, 500);
       const note = text(item.note || '', 10000);
+      const targetSpace = text(item.space_id || '', 100);
+      const targetCollection = text(item.collection_id || '', 100);
+      const targetName = text(item.collection_name || '', 500);
       try {
         await serial(() =>
           db.mutate('استيراد رابط من الهاتف', (s) => {
-            let collection = s.collections.find((c) => c.name === 'وارد الهاتف');
+            const targetSpaceId = s.spaces.some((space) => space.id === targetSpace)
+              ? targetSpace
+              : s.spaces[0].id;
+            let collection = targetCollection
+              ? s.collections.find((c) => c.id === targetCollection)
+              : null;
             if (!collection) {
-              collection = newCollection(
-                'وارد الهاتف',
-                randomCollectionColor(s.collections.at(-1)?.color),
-              );
-              collection.spaceId = s.spaces[0].id;
-              collection.manualName = true;
-              s.collections.push(collection);
+              const name = targetName || 'وارد الهاتف';
+              collection =
+                s.collections.find(
+                  (c) => c.name === name && (!targetSpace || c.spaceId === targetSpaceId),
+                ) || s.collections.find((c) => c.name === name);
+              if (!collection) {
+                collection = newCollection(
+                  name,
+                  randomCollectionColor(s.collections.at(-1)?.color),
+                );
+                collection.spaceId = targetSpaceId;
+                collection.manualName = true;
+                s.collections.push(collection);
+              }
             }
             collection.links.push({
               id: uid(),

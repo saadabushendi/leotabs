@@ -42,8 +42,14 @@ function ensureSchema() {
         title TEXT NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT '',
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        consumed_at TIMESTAMPTZ
+        consumed_at TIMESTAMPTZ,
+        space_id TEXT,
+        collection_id TEXT,
+        collection_name TEXT
       );
+      ALTER TABLE leotabs_inbox ADD COLUMN IF NOT EXISTS space_id TEXT;
+      ALTER TABLE leotabs_inbox ADD COLUMN IF NOT EXISTS collection_id TEXT;
+      ALTER TABLE leotabs_inbox ADD COLUMN IF NOT EXISTS collection_name TEXT;
       CREATE INDEX IF NOT EXISTS leotabs_inbox_pending
         ON leotabs_inbox (user_id, created_at)
         WHERE consumed_at IS NULL;
@@ -132,6 +138,10 @@ export default {
         return json({ ok: true, db: true, branch: process.env.NEON_BRANCH || 'production' });
       }
 
+      if (request.method === 'GET' && path === '/version') {
+        return json({ version: 'inbox-targets-1' });
+      }
+
       if (request.method === 'POST' && path === '/auth/register') {
         const body = await readBody(request);
         const email = String(body?.email || '').trim().toLowerCase();
@@ -192,6 +202,34 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && path === '/targets') {
+        const session = await authenticate(request);
+        if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
+        const { rows } = await pool.query(
+          'SELECT spaces, collections FROM leotabs_libraries WHERE user_id = $1',
+          [session.user.id],
+        );
+        const row = rows[0];
+        if (!row) return json({ spaces: [], collections: [] });
+        const encrypted =
+          Array.isArray(row.collections) &&
+          row.collections.length === 1 &&
+          row.collections[0]?.__leotabsE2E === 1;
+        if (encrypted) return json({ spaces: [], collections: [], encrypted: true });
+        const spaces = (Array.isArray(row.spaces) ? row.spaces : []).map((space: any) => ({
+          id: String(space.id || ''),
+          name: String(space.name || ''),
+        }));
+        const collections = (Array.isArray(row.collections) ? row.collections : []).map(
+          (collection: any) => ({
+            id: String(collection.id || ''),
+            name: String(collection.name || ''),
+            spaceId: String(collection.spaceId || ''),
+          }),
+        );
+        return json({ spaces, collections });
+      }
+
       if (request.method === 'POST' && path === '/inbox') {
         const session = await authenticate(request);
         if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
@@ -207,11 +245,34 @@ export default {
           return json({ error: 'رابط غير صالح' }, 400);
         const title = (String(body?.title || '').trim() || parsed.href).slice(0, 500);
         const note = String(body?.note || '').trim().slice(0, 10000);
+        const spaceId = String(body?.spaceId || '').trim().slice(0, 100);
+        const collectionId = String(body?.collectionId || '').trim().slice(0, 100);
+        const collectionName = String(body?.collectionName || '').trim().slice(0, 500);
+        if (spaceId || collectionId) {
+          const library = await pool.query(
+            'SELECT spaces, collections FROM leotabs_libraries WHERE user_id = $1',
+            [session.user.id],
+          );
+          const row = library.rows[0];
+          const encrypted =
+            Array.isArray(row?.collections) &&
+            row.collections.length === 1 &&
+            row.collections[0]?.__leotabsE2E === 1;
+          if (row && !encrypted) {
+            const spaces = Array.isArray(row.spaces) ? row.spaces : [];
+            const collections = Array.isArray(row.collections) ? row.collections : [];
+            if (spaceId && !spaces.some((space: any) => space.id === spaceId))
+              return json({ error: 'المساحة غير موجودة' }, 400);
+            if (collectionId && !collections.some((collection: any) => collection.id === collectionId))
+              return json({ error: 'المجموعة غير موجودة' }, 400);
+          }
+        }
         const { rows } = await pool.query(
-          `INSERT INTO leotabs_inbox (user_id, url, title, note)
-           VALUES ($1, $2, $3, $4)
-           RETURNING id, url, title, note, created_at`,
-          [session.user.id, parsed.href, title, note],
+          `INSERT INTO leotabs_inbox
+             (user_id, url, title, note, space_id, collection_id, collection_name)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, url, title, note, space_id, collection_id, collection_name, created_at`,
+          [session.user.id, parsed.href, title, note, spaceId || null, collectionId || null, collectionName || null],
         );
         return json({ ok: true, item: rows[0] }, 201);
       }
@@ -220,7 +281,7 @@ export default {
         const session = await authenticate(request);
         if (!session) return json({ error: 'غير مصرح. يرجى تسجيل الدخول.' }, 401);
         const { rows } = await pool.query(
-          `SELECT id, url, title, note, created_at
+          `SELECT id, url, title, note, space_id, collection_id, collection_name, created_at
            FROM leotabs_inbox
            WHERE user_id = $1 AND consumed_at IS NULL
            ORDER BY created_at ASC

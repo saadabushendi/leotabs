@@ -28,6 +28,9 @@
   const sendTitle = document.querySelector('#inbox-send-title');
   const sendStatus = document.querySelector('#inbox-send-status');
   const logoutButton = document.querySelector('#inbox-logout');
+  const spaceSelect = document.querySelector('#inbox-space');
+  const collectionSelect = document.querySelector('#inbox-collection');
+  const newCollectionInput = document.querySelector('#inbox-new-collection');
 
   const token = () => localStorage.getItem(TOKEN_KEY) || '';
   const showLogin = () => {
@@ -58,7 +61,13 @@
           'Content-Type': 'application/json',
           Authorization: 'Bearer ' + auth,
         },
-        body: JSON.stringify({ url, title }),
+        body: JSON.stringify({
+          url,
+          title,
+          spaceId: spaceSelect.value || '',
+          collectionId: collectionSelect.value || '',
+          collectionName: newCollectionInput.value.trim(),
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -76,6 +85,54 @@
       sendStatus.textContent = error.message || 'Send failed';
     } finally {
       sendButton.disabled = false;
+    }
+  }
+
+  async function loadTargets() {
+    const auth = token();
+    if (!auth) return;
+    spaceSelect.replaceChildren();
+    collectionSelect.replaceChildren();
+    try {
+      const response = await fetch(API + '/targets', {
+        headers: { Authorization: 'Bearer ' + auth },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) {
+          clearSession();
+          showLogin();
+          throw new Error('Session expired. Sign in again.');
+        }
+        throw new Error(data.error || 'Could not load spaces');
+      }
+      if (data.encrypted) {
+        sendStatus.textContent =
+          'This library is encrypted. Use the copy link fallback or choose a collection from the extension.';
+      }
+      const spaces = Array.isArray(data.spaces) ? data.spaces : [];
+      const collections = Array.isArray(data.collections) ? data.collections : [];
+      for (const space of spaces)
+        spaceSelect.append(new Option(space.name || space.id, space.id));
+      const syncCollections = () => {
+        const spaceId = spaceSelect.value;
+        collectionSelect.replaceChildren();
+        for (const collection of collections.filter(
+          (c) => !spaceId || c.spaceId === spaceId,
+        ))
+          collectionSelect.append(
+            new Option(collection.name || collection.id, collection.id),
+          );
+        const preferred = collections.find(
+          (c) => c.name === 'وارد الهاتف' && (!spaceId || c.spaceId === spaceId),
+        );
+        if (preferred) collectionSelect.value = preferred.id;
+        if (!collectionSelect.options.length) newCollectionInput.value = 'وارد الهاتف';
+      };
+      spaceSelect.onchange = syncCollections;
+      syncCollections();
+    } catch (error) {
+      sendStatus.textContent = error.message || 'Could not load spaces';
     }
   }
 
@@ -102,7 +159,7 @@
       passwordInput.value = '';
       loginStatus.textContent = '';
       showSend();
-      await sendToInbox();
+      await loadTargets();
     } catch (error) {
       loginStatus.textContent = error.message || 'Sign in failed';
     } finally {
@@ -167,7 +224,7 @@
     }
     if (token()) {
       showSend();
-      sendToInbox();
+      loadTargets();
     } else {
       showLogin();
     }
