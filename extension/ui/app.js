@@ -3013,6 +3013,24 @@ function commandCenterDialog() {
     { title: 'الخط الزمني', hint: 'استعادة نسخة محفوظة', run: () => timeMachineDialog() },
     { title: 'حفظ النافذة كمجموعة', hint: 'حفظ وإغلاق التبويبات', run: () => actions.stash({}) },
     {
+      title: 'مزامنة وارد الهاتف',
+      hint: 'سحب الروابط المرسلة من الهاتف الآن',
+      run: () =>
+        act(async () => {
+          const result = await rpc('mobile-inbox-sync');
+          if (result?.signedIn === false)
+            return toast('سجّل الدخول إلى حساب LeoTabs أولاً', { error: true });
+          if (result?.busy) return toast('المزامنة جارية بالفعل');
+          if (result?.error)
+            return toast('تعذّرت مزامنة وارد الهاتف', { error: true });
+          toast(
+            result?.added
+              ? `تمت إضافة ${result.added} رابط من الهاتف`
+              : 'لا توجد روابط جديدة في وارد الهاتف',
+          );
+        })(),
+    },
+    {
       title: 'تخفيف التبويبات الزائدة',
       hint: 'حفظ الأقدم وإغلاقها',
       run: () =>

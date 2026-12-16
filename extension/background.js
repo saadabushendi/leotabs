@@ -240,14 +240,14 @@ async function decryptRemoteLibrary(remote, passphrase) {
 }
 let inboxSyncRunning = false;
 async function syncMobileInbox() {
-  if (inboxSyncRunning) return;
+  if (inboxSyncRunning) return { busy: true };
   const session = await readCloudSession(chrome.storage.local);
-  if (!session?.token) return;
+  if (!session?.token) return { signedIn: false };
   inboxSyncRunning = true;
   try {
     const response = await pullInbox(session.token);
     const items = Array.isArray(response?.items) ? response.items : [];
-    if (!items.length) return;
+    if (!items.length) return { added: 0, acked: 0 };
     const acked = [];
     let added = 0;
     for (const item of items) {
@@ -314,8 +314,10 @@ async function syncMobileInbox() {
     }
     if (acked.length) await ackInbox(session.token, acked);
     if (added) await changed({ cloudSync: true });
+    return { added, acked: acked.length };
   } catch {
     // Network/session errors retry on the next alarm.
+    return { error: true };
   } finally {
     inboxSyncRunning = false;
   }

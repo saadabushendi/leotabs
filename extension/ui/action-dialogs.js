@@ -1713,6 +1713,26 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         }),
         { className: 'primary' },
       );
+      const inboxBtn = button(
+        'مزامنة وارد الهاتف الآن',
+        act(async () => {
+          inboxBtn.disabled = true;
+          status.textContent = 'جاري سحب وارد الهاتف…';
+          try {
+            const result = await rpc('mobile-inbox-sync');
+            if (result?.signedIn === false)
+              status.textContent = 'سجّل الدخول إلى حساب LeoTabs أولاً.';
+            else if (result?.busy) status.textContent = 'المزامنة جارية بالفعل.';
+            else if (result?.error)
+              status.textContent = 'تعذّرت المزامنة. تحقق من الاتصال.';
+            else if (result?.added)
+              status.textContent = `تمت إضافة ${result.added} رابط من الهاتف.`;
+            else status.textContent = 'لا توجد روابط جديدة في وارد الهاتف.';
+          } finally {
+            inboxBtn.disabled = false;
+          }
+        }),
+      );
       const pullReplaceBtn = button(
         'جلب الروابط من الحساب (استبدال المحلي)',
         act(async () => {
@@ -1845,7 +1865,7 @@ export function createActionDialogs({ getData, windowId, getTabIds, change, onOp
         el('p', {}, el('strong', {}, session.user.name), ' · ', session.user.email),
         el('label', { class: 'check-label' }, autoSyncCheck, 'المزامنة التلقائية المباشرة عند إضافة أو تعديل أي موقع'),
         el('p', { class: 'hint' }, `آخر مزامنة: ${syncTime}`),
-        el('div', { style: 'display:grid;gap:8px;margin-top:8px' }, pushBtn, pullReplaceBtn, pullMergeBtn, logoutBtn),
+        el('div', { style: 'display:grid;gap:8px;margin-top:8px' }, pushBtn, inboxBtn, pullReplaceBtn, pullMergeBtn, logoutBtn),
         e2eSection,
         status,
       );
